@@ -296,6 +296,7 @@
         <button type="button" id="tab-sorter" role="tab" onclick="switchMode('sorter')" class="seg-btn is-active">Sort</button>
         <button type="button" id="tab-builder" role="tab" onclick="switchMode('builder')" class="seg-btn">Build</button>
         <button type="button" id="tab-quiz" role="tab" onclick="switchMode('quiz')" class="seg-btn">Quiz</button>
+        <button type="button" id="tab-gym" role="tab" onclick="switchMode('gym')" class="seg-btn">Gym</button>
       </div>
       <div class="top-actions">
         <button type="button" onclick="toggleModal('list-modal')" class="btn btn-ghost">Noun list <span id="header-count" class="muted"></span></button>
@@ -483,6 +484,8 @@
       </div>
       <div id="quiz-card" class="panel prompt-card"></div>
     </section>
+    <!-- ===================== GYM ===================== -->
+    <section id="view-gym" class="hidden"><div id="gym-root"></div></section>
   </main>
 
   <!-- ===================== NOUN LIST ===================== -->
@@ -566,6 +569,7 @@
     </div>
   </div>
 
+  <script src="gym.js"></script>
   <script>
     // ================= DATA =================
     // Prescribed nouns from the ISEB CE Classics syllabus (V7.1, Appendix I), at the level each is prescribed.
@@ -918,6 +922,7 @@
       dealSorterDeck();
       nextBuilderChallenge();
       if (state.mode === "quiz") newQuizRound();
+      if (state.mode === "gym") Gym.refresh();
     }
 
     function setLevelFilter(lvl) {
@@ -955,12 +960,14 @@
       renderCaseFilters();
       nextBuilderChallenge();
       if (state.mode === "quiz") newQuizRound();
+      if (state.mode === "gym") Gym.refresh();
     }
     function setNumber(v) {
       state.number = v;
       renderCaseFilters();
       nextBuilderChallenge();
       if (state.mode === "quiz") newQuizRound();
+      if (state.mode === "gym") Gym.refresh();
     }
     function renderCaseFilters() {
       document.querySelectorAll("[data-case]").forEach(b => b.classList.toggle("is-active", state.cases.includes(Number(b.dataset.case))));
@@ -983,13 +990,14 @@
 
     function switchMode(mode) {
       state.mode = mode;
-      ["sorter", "builder", "quiz"].forEach(m => {
+      ["sorter", "builder", "quiz", "gym"].forEach(m => {
         document.getElementById(`view-${m}`).classList.toggle("hidden", mode !== m);
         document.getElementById(`tab-${m}`).classList.toggle("is-active", mode === m);
       });
       document.getElementById("case-filters").classList.toggle("hidden", mode === "sorter");
       if (mode === "builder" && !state.currentChallenge) nextBuilderChallenge();
       if (mode === "quiz" && !quiz.q && quiz.asked === 0) newQuizRound();
+      if (mode === "gym") Gym.show();
     }
 
     function toggleModal(id) {
@@ -1597,7 +1605,305 @@
       checkBuiltNoun();
     });
 
+    // ================= GYM (Language Gym style activities) =================
+    const GYM_N = 10;
+    const gPick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const gShuffle = arr => arr.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const ROW_LABEL = (num, c) => `${CASE_SHORT[c]} ${num === "pl" ? "pl" : "sg"}`;
+    const gPlain = f => /^[A-Za-z]+$/.test(f);
+    const gMeaning = n => glossesOf(n)[0];
+    function gRounds(n, make) {
+      const out = [], seen = new Set();
+      for (let i = 0; i < n * 6 && out.length < n; i++) {
+        const r = make();
+        if (!r) continue;
+        const key = r.key || JSON.stringify(r).slice(0, 120);
+        if (seen.has(key)) continue;
+        seen.add(key); delete r.key; out.push(r);
+      }
+      return out;
+    }
+    const gPool = () => builderPool();
+    const gTarget = filter => {
+      for (let i = 0; i < 60; i++) {
+        const t = randomTarget(gPool());
+        const f = nounForm(t.n, t.num, t.c);
+        if (!filter || filter(t, f)) return { ...t, form: f };
+      }
+      return null;
+    };
+    const readingLabels = (n, form) => readingsOf(n, form).map(r => caseLabel(r.num, r.c));
+    // Numbers allowed by the filter for this noun
+    const gNums = n => (state.number === "both" ? ["sg", "pl"] : [state.number]).filter(x => hasNumber(n, x));
+
+    // ---------- Sentences: subject + object + verb ----------
+    // Meaning classes so sentences make sense: P people, B places and buildings, W weapons, T writing, G goods, A animals
+    const NOUN_CLASS = {
+      P: "agricola ancilla dea domina femina filia incola nauta poeta puella regina copiae amicus captivus deus dominus filius libertus magister maritus nuntius puer servus socius vir liberi civis comes dux frater homo hostes iuvenis mater miles mulier parens pater rex senex soror uxor custos princeps",
+      B: "oppidum villa templum murus urbs forum Roma Troia",
+      W: "hasta sagitta gladius scutum telum arma",
+      T: "liber epistula",
+      G: "cibus vinum aurum pecunia donum praemium cena",
+      A: "equus animal"
+    };
+    const classOf = {};
+    Object.entries(NOUN_CLASS).forEach(([k, list]) => list.split(" ").forEach(id => classOf[id] = k));
+
+    // Transitive verbs from the prescribed lists. obj = classes of noun that can be the object.
+    // V(latin, conjugation, present stem, perfect stem, level, objects, English)
+    const V = (lat, conj, ps, pf, level, obj, en) => ({ lat, conj, ps, pf, level, obj, en });
+    const SENT_VERBS = [
+      V("amo", "1", "am", "amav", 1, "PA", "love"), V("laudo", "1", "laud", "laudav", 1, "P", "praise"),
+      V("voco", "1", "voc", "vocav", 1, "P", "call"), V("neco", "1", "nec", "necav", 1, "PA", "kill"),
+      V("specto", "1", "spect", "spectav", 1, "PAB", "watch"), V("video", "2", "vid", "vid", 1, "PABW", "see"),
+      V("moneo", "2", "mon", "monu", 1, "P", "warn"), V("terreo", "2", "terr", "terru", 1, "PA", "frighten"),
+      V("audio", "4", "aud", "audiv", 1, "P", "hear"), V("vulnero", "1", "vulner", "vulnerav", 1, "PA", "wound"),
+      V("porto", "1", "port", "portav", 1, "WTG", "carry"), V("paro", "1", "par", "parav", 1, "G", "prepare"),
+      V("habeo", "2", "hab", "habu", 1, "WTGA", "have"), V("deleo", "2", "del", "delev", 1, "BT", "destroy"),
+      V("capio", "3.5", "cap", "cep", 1, "WGAB", "capture"), V("iacio", "3.5", "iac", "iec", 1, "W", "throw"),
+      V("teneo", "2", "ten", "tenu", 1, "WTG", "hold"), V("mitto", "3", "mitt", "mis", 1, "PTG", "send"),
+      V("ostendo", "3", "ostend", "ostend", 1, "WTG", "show"), V("aedifico", "1", "aedific", "aedificav", 1, "B", "build"),
+      V("lego", "3", "leg", "leg", 1, "T", "read"), V("scribo", "3", "scrib", "scrips", 1, "T", "write"),
+      V("oppugno", "1", "oppugn", "oppugnav", 1, "B", "attack"), V("rego", "3", "reg", "rex", 1, "B", "rule"),
+      V("saluto", "1", "salut", "salutav", 2, "P", "greet"), V("libero", "1", "liber", "liberav", 2, "P", "free"),
+      V("punio", "4", "pun", "puniv", 2, "P", "punish"), V("exspecto", "1", "exspect", "exspectav", 2, "P", "wait for"),
+      V("servo", "1", "serv", "servav", 2, "PB", "save"), V("occupo", "1", "occup", "occupav", 2, "B", "seize"),
+      V("trado", "3", "trad", "tradid", 2, "WTGB", "hand over"), V("defendo", "3", "defend", "defend", 2, "PB", "defend"),
+      V("conspicio", "3.5", "conspic", "conspex", 2, "PAB", "catch sight of"), V("accipio", "3.5", "accip", "accep", 2, "WTG", "receive"),
+      V("colligo", "3", "collig", "colleg", 2, "WG", "collect"), V("invenio", "4", "inven", "inven", 2, "PATWG", "find"),
+      V("vinco", "3", "vinc", "vic", 2, "P", "defeat"),
+      V("iuvo", "1", "iuv", "iuv", 3, "P", "help"), V("custodio", "4", "custod", "custodiv", 3, "PBG", "guard"),
+      V("peto", "3", "pet", "petiv", 3, "BG", "seek"), V("relinquo", "3", "relinqu", "reliqu", 3, "PBW", "leave behind"),
+      V("interficio", "3.5", "interfic", "interfec", 3, "P", "kill")
+    ];
+    // Pupils at a level only meet verbs prescribed up to that level
+    const sentVerbs = () => SENT_VERBS.filter(v => v.level <= Number(state.levelFilter));
+
+    function verb3(v, tense, num) {
+      const pl = num === "pl";
+      if (tense === "perfect") return v.pf + (pl ? "erunt" : "it");
+      if (tense === "imperfect") return v.ps + ({ "1": "a", "2": "e", "3": "e", "3.5": "ie", "4": "ie" })[v.conj] + (pl ? "bant" : "bat");
+      const pres = { "1": ["at", "ant"], "2": ["et", "ent"], "3": ["it", "unt"], "3.5": ["it", "iunt"], "4": ["it", "iunt"] }[v.conj];
+      return v.ps + pres[pl ? 1 : 0];
+    }
+
+    const EN_IRR = { see: ["sees", "seeing", "saw"], hold: ["holds", "holding", "held"], send: ["sends", "sending", "sent"],
+      show: ["shows", "showing", "showed"], build: ["builds", "building", "built"], read: ["reads", "reading", "read"],
+      write: ["writes", "writing", "wrote"], throw: ["throws", "throwing", "threw"], have: ["has", "having", "had"],
+      hear: ["hears", "hearing", "heard"], hand: ["hands", "handing", "handed"], catch: ["catches", "catching", "caught"],
+      find: ["finds", "finding", "found"], seek: ["seeks", "seeking", "sought"], leave: ["leaves", "leaving", "left"],
+      wait: ["waits", "waiting", "waited"] };
+    function enParts(w) {
+      if (EN_IRR[w]) return EN_IRR[w];
+      const consY = /[^aeiou]y$/.test(w);
+      return [consY ? w.slice(0, -1) + "ies" : /(s|sh|ch|x|z|o)$/.test(w) ? w + "es" : w + "s",
+        /[^e]e$/.test(w) ? w.slice(0, -1) + "ing" : w + "ing",
+        consY ? w.slice(0, -1) + "ied" : /e$/.test(w) ? w + "d" : w + "ed"];
+    }
+    const STATIVE = ["amo", "video", "habeo", "audio", "teneo"];
+    function verbEnglish(v, tense, num) {
+      const [head, ...rest] = v.en.split(" ");
+      const tail = rest.length ? " " + rest.join(" ") : "";
+      const [s3, ing, past] = enParts(head);
+      if (tense === "present") return (num === "pl" ? head : s3) + tail;
+      // State verbs read better as "used to see" than "was seeing"
+      if (tense === "imperfect") return STATIVE.includes(v.lat) ? `used to ${v.en}` : `${num === "pl" ? "were" : "was"} ${ing}${tail}`;
+      return past + tail;
+    }
+    function nounEnglish(n, num) {
+      const g = gMeaning(n);
+      const word = (num === "pl" && n.num !== "pl") ? pluralise(g) : g;
+      return n.proper ? word : `the ${word}`;
+    }
+
+    // Distractor forms of a noun: other cases and numbers that are not a correct reading of (case, num)
+    function nounDecoys(n, num, c) {
+      const right = nounForm(n, num, c).full;
+      const out = [];
+      ["sg", "pl"].forEach(nm => { if (hasNumber(n, nm)) for (let k = 0; k < 6; k++) {
+        const f = nounForm(n, nm, k).full;
+        if (f !== right && !readingsOf(n, f).some(r => r.num === num && r.c === c)) out.push(f);
+      } });
+      return gShuffle([...new Set(out)]);
+    }
+    function whyNoun(n) {
+      return o => `<span class="gym-latin">${o}</span> is ${readingLabels(n, o).join(" or ") || "not a form of " + n.nom}.`;
+    }
+
+    function makeSentence() {
+      const verbs = sentVerbs();
+      const pool = gPool();
+      for (let tries = 0; tries < 80; tries++) {
+        const v = gPick(verbs);
+        const subjects = pool.filter(n => classOf[n.id] === "P");
+        const objects = pool.filter(n => v.obj.includes(classOf[n.id] || "-"));
+        if (!subjects.length || !objects.length) continue;
+        const s = gPick(subjects), o = gPick(objects);
+        if (s.id === o.id) continue;
+        const sNum = gPick(["sg", "pl"].filter(x => hasNumber(s, x)));
+        const oNum = gPick(["sg", "pl"].filter(x => hasNumber(o, x)));
+        const tense = gPick(["present", "imperfect", "perfect"]);
+        const sF = nounForm(s, sNum, 0).full, oF = nounForm(o, oNum, 2).full, vF = verb3(v, tense, sNum);
+        const sD = nounDecoys(s, sNum, 0).slice(0, 3), oD = nounDecoys(o, oNum, 2).slice(0, 3);
+        const otherNum = sNum === "sg" ? "pl" : "sg";
+        const vD = gShuffle([verb3(v, tense, otherNum), ...["present", "imperfect", "perfect"].filter(t => t !== tense).map(t => verb3(v, t, sNum))]).filter(f => f !== vF).slice(0, 3);
+        if (sD.length < 2 || oD.length < 2) continue;
+        const english = `${cap(nounEnglish(s, sNum))} ${verbEnglish(v, tense, sNum)} ${nounEnglish(o, oNum)}.`;
+        const verbWhy = f => {
+          const hits = [];
+          ["present", "imperfect", "perfect"].forEach(t => ["sg", "pl"].forEach(nm => { if (verb3(v, t, nm) === f) hits.push(`${t} ${nm === "pl" ? "plural" : "singular"}`); }));
+          return `<span class="gym-latin">${f}</span> is ${hits.join(" or ")}.`;
+        };
+        return {
+          key: sF + oF + vF, english, sub: `${s.nom} &middot; ${o.nom} &middot; ${v.lat}`,
+          words: [sF, oF, vF],
+          rows: [
+            { label: "Subject (nominative)", options: [sF, ...sD], answer: sF, why: whyNoun(s) },
+            { label: "Object (accusative)", options: [oF, ...oD], answer: oF, why: whyNoun(o) },
+            { label: "Verb", options: [vF, ...vD], answer: vF, why: verbWhy }
+          ],
+          explain: `${sF} ${oF} ${vF}: Latin usually puts the verb last.`
+        };
+      }
+      return null;
+    }
+
+    const GYM_ACTIVITIES = [
+      { id: "decline", group: "Noun forms", icon: "✍️", title: "Decline", desc: "Type the Latin for the case and number shown.",
+        make() {
+          return { type: "typed", rounds: gRounds(GYM_N, () => {
+            const x = gTarget(); if (!x) return null;
+            return { key: x.form.full + x.c + x.num, prompt: `"${englishFor(x.n, x.num, x.c)}"`, sub: `${dictEntry(x.n)} &middot; ${caseLabel(x.num, x.c)}`,
+              answers: [x.form.full, ...x.form.alts], show: x.form.full, latin: true };
+          }) };
+        } },
+      { id: "table", group: "Noun forms", icon: "🧩", title: "Gapped table", desc: "Fill the gaps in a declension from memory.",
+        make() {
+          return { type: "table", rounds: gRounds(4, () => {
+            const n = gPick(gPool()); if (!n) return null;
+            const rows = [];
+            gNums(n).forEach(num => state.cases.slice().sort().forEach(c => { const f = nounForm(n, num, c); rows.push({ label: ROW_LABEL(num, c), answer: f.full, alts: f.alts }); }));
+            if (rows.length < 3) return null;
+            const hide = new Set(gShuffle(rows.map((_, i) => i)).slice(0, Math.max(2, Math.round(rows.length * 0.45))));
+            rows.forEach((r, i) => r.hidden = hide.has(i));
+            return { key: n.id, title: `${dictEntry(n)}: ${n.meaning}`, sub: DECL_META[n.decl].name, rows };
+          }) };
+        } },
+      { id: "table-bank", group: "Noun forms", icon: "🧱", title: "Gapped table with word bank", desc: "Fill the gaps by picking forms from a bank, with decoys.",
+        make() {
+          return { type: "table", rounds: gRounds(4, () => {
+            const n = gPick(gPool()); if (!n) return null;
+            const rows = [];
+            gNums(n).forEach(num => state.cases.slice().sort().forEach(c => rows.push({ label: ROW_LABEL(num, c), answer: nounForm(n, num, c).full })));
+            if (rows.length < 3) return null;
+            const hide = new Set(gShuffle(rows.map((_, i) => i)).slice(0, Math.max(2, Math.round(rows.length * 0.5))));
+            rows.forEach((r, i) => r.hidden = hide.has(i));
+            const real = new Set(["sg", "pl"].flatMap(nm => hasNumber(n, nm) ? [0, 1, 2, 3, 4, 5].map(c => nounForm(n, nm, c).full) : []));
+            const extra = gShuffle(["um", "i", "o", "is", "em", "es", "ae", "am", "orum", "ibus", "e", "a"].map(e => stemOf(n) + e).filter(f => !real.has(f))).slice(0, 3);
+            return { key: n.id, title: `${dictEntry(n)}: ${n.meaning}`, sub: `${DECL_META[n.decl].name}: tap a gap, then a form from the bank`, rows, bank: true, extra };
+          }) };
+        } },
+      { id: "ending", group: "Noun forms", icon: "🔚", title: "Pick the ending", desc: "The stem is given. Choose the ending for the case asked for.",
+        make() {
+          return { type: "mcq", rounds: gRounds(GYM_N, () => {
+            const x = gTarget((t, f) => f.ending !== "Ø"); if (!x) return null;
+            const stem = x.form.stem, tail = x.form.ending;
+            const pool = new Set();
+            ["sg", "pl"].forEach(nm => { if (hasNumber(x.n, nm)) for (let k = 0; k < 6; k++) {
+              const f = nounForm(x.n, nm, k);
+              if (f.stem === stem && f.ending !== "Ø" && f.ending !== tail && !readingsOf(x.n, f.full).some(r => r.num === x.num && r.c === x.c)) pool.add(f.ending);
+            } });
+            ["um", "is", "o", "em", "ae", "es"].forEach(e => { if (e !== tail && !readingsOf(x.n, stem + e).some(r => r.num === x.num && r.c === x.c)) pool.add(e); });
+            const wrong = gShuffle([...pool]).slice(0, 2);
+            if (wrong.length < 2) return null;
+            return { key: x.form.full + x.c + x.num, prompt: `<span class="gym-latin">${stem}–</span> = "${englishFor(x.n, x.num, x.c)}"`, sub: `${dictEntry(x.n)} &middot; ${caseLabel(x.num, x.c)}`,
+              options: gShuffle(["-" + tail, ...wrong.map(w => "-" + w)]), answer: "-" + tail, latinOptions: true, explain: `${stem}<b>${tail}</b> = ${x.form.full}.` };
+          }) };
+        } },
+      { id: "match-meaning", group: "Vocabulary", icon: "🔗", title: "Match up: meanings", desc: "Pair each Latin noun with its English meaning.",
+        make() {
+          return { type: "match", rounds: gRounds(3, () => {
+            const chosen = [], seen = new Set();
+            for (const n of gShuffle(gPool())) { const m = gMeaning(n); if (!seen.has(m)) { seen.add(m); chosen.push(n); } if (chosen.length === 6) break; }
+            if (chosen.length < 4) return null;
+            return { key: chosen.map(n => n.id).join(), title: "Match the nouns to their meanings", left: chosen.map(n => n.nom), right: chosen.map(gMeaning),
+              pairs: Object.fromEntries(chosen.map((_, i) => [i, i])), latinLeft: true };
+          }) };
+        } },
+      { id: "match-case", group: "Noun forms", icon: "👥", title: "Match up: cases", desc: "Pair each form of one noun with every case it could be.",
+        make() {
+          return { type: "match", rounds: gRounds(3, () => {
+            const n = gPick(gPool()); if (!n) return null;
+            const forms = [];
+            gNums(n).forEach(nm => state.cases.forEach(c => { const f = nounForm(n, nm, c).full; if (!forms.includes(f)) forms.push(f); }));
+            const pickF = gShuffle(forms).slice(0, 6);
+            if (pickF.length < 3) return null;
+            const labels = pickF.map(f => readingsOf(n, f).filter(r => gNums(n).includes(r.num)).map(r => `${CASE_SHORT[r.c]} ${r.num}`).join(" / "));
+            return { key: n.id, title: `${n.nom}: which cases could each form be?`, left: pickF, right: labels, pairs: Object.fromEntries(pickF.map((_, i) => [i, i])), latinLeft: true };
+          }) };
+        } },
+      { id: "one-of-three", group: "Vocabulary", icon: "3️⃣", title: "One of three", desc: "What does the noun mean? Three to choose from.",
+        make() {
+          return { type: "mcq", rounds: gRounds(GYM_N, () => {
+            const n = gPick(gPool()); if (!n) return null;
+            const right = gMeaning(n);
+            const wrong = gShuffle([...new Set(NOUNS_DB.filter(x => x.id !== n.id).map(gMeaning))].filter(m => m !== right && !glossesOf(n).includes(m))).slice(0, 2);
+            return { key: n.id, prompt: n.nom, latinPrompt: true, sub: `${n.gen}, ${n.gender === "mf" ? "m./f." : n.gender + "."}`, options: gShuffle([right, ...wrong]), answer: right, explain: `${n.nom} means "${n.meaning}".` };
+          }) };
+        } },
+      { id: "anagram", group: "Spelling", icon: "🔤", title: "Anagram", desc: "Unscramble the letters to make the Latin form.",
+        make() {
+          return { type: "anagram", rounds: gRounds(GYM_N, () => {
+            const x = gTarget((t, f) => gPlain(f.full) && f.full.length >= 4 && f.full.length <= 12); if (!x) return null;
+            return { key: x.form.full, prompt: `"${englishFor(x.n, x.num, x.c)}"`, sub: `${dictEntry(x.n)} &middot; ${caseLabel(x.num, x.c)}`, answer: x.form.full };
+          }) };
+        } },
+      { id: "robot", img: "gym/robot.jpg", group: "Spelling", icon: "🤖", title: "Beat the Robot", desc: "Put the vowels back before the robot finishes.",
+        make() {
+          return { type: "robot", rounds: gRounds(GYM_N, () => {
+            const x = gTarget((t, f) => gPlain(f.full) && f.full.length >= 4); if (!x) return null;
+            return { key: x.form.full, prompt: `"${englishFor(x.n, x.num, x.c)}"`, sub: `${dictEntry(x.n)} &middot; ${caseLabel(x.num, x.c)}`, answer: x.form.full };
+          }) };
+        } },
+      { id: "boxing", img: "gym/gloves.jpg", group: "Games", icon: "🥊", title: "Boxing", desc: "Two answers, six seconds. Punch the right translation to win.",
+        make() {
+          return { type: "boxing", rounds: gRounds(40, () => {
+            const x = gTarget(); if (!x) return null;
+            const right = englishFor(x.n, x.num, x.c);
+            const reads = readingsOf(x.n, x.form.full);
+            const cands = [];
+            ["sg", "pl"].forEach(nm => { if (hasNumber(x.n, nm)) for (let k = 0; k < 6; k++) if (!reads.some(r => r.num === nm && r.c === k)) cands.push(englishFor(x.n, nm, k)); });
+            const wrong = gPick(cands.filter(c => c !== right));
+            if (!wrong) return null;
+            const also = reads.length > 1 ? ` It can also be ${reads.filter(r => !(r.num === x.num && r.c === x.c)).map(r => caseLabel(r.num, r.c)).join(", ")}.` : "";
+            return { key: x.form.full + x.c + x.num, prompt: x.form.full, latinPrompt: true, sub: dictEntry(x.n), options: gShuffle([right, wrong]), answer: right,
+              explain: `${x.form.full} is the ${caseLabel(x.num, x.c)}.${also}` };
+          }) };
+        } },
+      { id: "climb", img: "gym/wall.jpg", group: "Sentences", icon: "🧗", title: "Rock Climbing", desc: "Climb the wall one word at a time: subject, object, verb. Three lives.",
+        make() {
+          const rounds = gRounds(6, makeSentence);
+          return rounds.length ? { type: "climb", mode: "climb", rounds } : { error: "Sentences need people nouns (the 1st, 2nd or 3rd declension) in the filters." };
+        } },
+      { id: "trapdoor", group: "Sentences", icon: "🚪", title: "Trapdoor", desc: "Build the sentence word by word. One wrong step and you start again.",
+        make() {
+          const rounds = gRounds(6, makeSentence);
+          return rounds.length ? { type: "climb", mode: "trapdoor", rounds } : { error: "Sentences need people nouns (the 1st, 2nd or 3rd declension) in the filters." };
+        } },
+      { id: "flow", group: "Sentences", icon: "📜", title: "Break the Flow", desc: "Romans wrote without spaces. Split the sentence back into words.",
+        make() {
+          const rounds = gRounds(6, makeSentence).map(s => ({ english: s.english, words: s.words, explain: s.explain }));
+          return rounds.length ? { type: "flow", rounds } : { error: "Sentences need people nouns (the 1st, 2nd or 3rd declension) in the filters." };
+        } }
+    ];
+
+    function gymInit() {
+      Gym.init({ root: "gym-root", familyWord: "declension", usesCases: true, activities: GYM_ACTIVITIES,
+        glovesImg: "gym/gloves.jpg", robotImg: "gym/robot.jpg", wallImg: "gym/wall.jpg" });
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
+      gymInit();
       const byLevel = [1, 2, 3].map(l => NOUNS_DB.filter(n => n.level === l).length);
       document.getElementById("header-count").textContent = NOUNS_DB.length;
       document.getElementById("list-sub").textContent =
