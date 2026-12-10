@@ -93,6 +93,7 @@
 
     /* ---------- Filters ---------- */
     .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 16px; padding-bottom: 4px; }
+    .filters.hidden { display: none; }
     .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     .pill {
@@ -888,6 +889,25 @@
       const lvl = Number(state.levelFilter);
       return state.newOnly ? n.level === lvl : n.level <= lvl;
     }
+    // Declensions with at least one noun at the current level setting
+    function declsAtLevel() {
+      return ["1", "2", "3", "5"].filter(k => NOUNS_DB.some(n => String(n.decl) === k && levelMatches(n)));
+    }
+    // Declensions that are both selected and have nouns: these are the only boxes shown
+    function activeDecls() {
+      const avail = declsAtLevel();
+      return state.selectedDecls.filter(k => avail.includes(k));
+    }
+    // After a level change, make sure at least one selected declension has nouns
+    function ensurePool() {
+      if (!activeDecls().length) {
+        state.selectedDecls = declsAtLevel();
+        showSorterFeedback("None of the selected declensions has nouns at this level, so all of them are now selected.", "warn");
+        return true;
+      }
+      return false;
+    }
+
     function getFilteredNouns() {
       return NOUNS_DB.filter(n => levelMatches(n) && state.selectedDecls.includes(String(n.decl)));
     }
@@ -903,15 +923,24 @@
     function setLevelFilter(lvl) {
       state.levelFilter = lvl;
       ["1", "2", "3"].forEach(k => document.getElementById(`lvl-${k}`).classList.toggle("is-active", k === lvl));
+      const changed = ensurePool();
       refreshAll();
+      if (changed) showSorterFeedback("None of the selected declensions has nouns at this level, so all of them are now selected.", "warn");
     }
-    function setNewOnly(on) { state.newOnly = on; refreshAll(); }
+    function setNewOnly(on) {
+      state.newOnly = on;
+      const changed = ensurePool();
+      refreshAll();
+      if (changed) showSorterFeedback("None of the selected declensions has nouns at this level, so all of them are now selected.", "warn");
+    }
 
     function toggleDeclFilter(k) {
       const i = state.selectedDecls.indexOf(k);
       if (i > -1) {
-        if (state.selectedDecls.length === 1) { showSorterFeedback("Keep at least one declension selected.", "warn"); return; }
-        state.selectedDecls.splice(i, 1);
+        const rest = state.selectedDecls.filter(x => x !== k);
+        const avail = declsAtLevel();
+        if (!rest.some(x => avail.includes(x))) { showSorterFeedback("Keep at least one declension with nouns at this level selected.", "warn"); return; }
+        state.selectedDecls = rest;
       } else state.selectedDecls.push(k);
       refreshAll();
     }
@@ -943,7 +972,7 @@
         const count = NOUNS_DB.filter(n => String(n.decl) === k && levelMatches(n)).length;
         document.getElementById(`count-pill-${k}`).textContent = count;
         const pill = document.getElementById(`filter-pill-${k}`);
-        const on = state.selectedDecls.includes(k);
+        const on = state.selectedDecls.includes(k) && count > 0;
         pill.classList.toggle("is-active", on);
         pill.setAttribute("aria-pressed", on);
         pill.disabled = count === 0;
@@ -1008,7 +1037,10 @@
     }
 
     function bucketKeys() {
-      return state.sortBy === "decl" ? ["1", "2", "3", "5"].filter(k => state.selectedDecls.includes(k)) : ["m", "f", "n"];
+      if (state.sortBy === "decl") return activeDecls();
+      // Gender boxes: only the genders present among the filtered nouns
+      const pool = getFilteredNouns();
+      return ["m", "f", "n"].filter(g => pool.some(n => n.gender === g || (n.gender === "mf" && g !== "n")));
     }
     function bucketMeta(k) { return state.sortBy === "decl" ? DECL_META[k] : GENDER_META[k]; }
     function cardFits(card, k) {
