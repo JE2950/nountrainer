@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noun Trainer · Latin</title>
+  <meta name="description" content="Sort Latin nouns by declension and gender, snap stems and case endings together, and quiz yourself on translating noun forms both ways. CE Latin Levels 1 to 3." />
+  <meta name="theme-color" content="#c8102e" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta property="og:title" content="Noun Trainer" />
+  <meta property="og:description" content="Declension sorter, case-ending bricks and translation quiz for CE Latin Levels 1 to 3." />
+  <meta property="og:image" content="https://je2950.github.io/nountrainer/icon.png" />
+  <!-- Tailwind is prebuilt into tailwind.css. After adding Tailwind classes, rebuild: npx tailwindcss@3 -i in.css -o tailwind.css --minify -->
+  <link rel="stylesheet" href="tailwind.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --red: #c8102e;
+      --red-dark: #a00d24;
+      --ink: #1d1d1f;
+      --muted: #6e6e73;
+      --line: #e5e5ea;
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      /* Brick colours, taken from the icon */
+      --stem: #1f5fc4;
+      --stem-dark: #174a9a;
+      --vowel: #f5b800;
+      --vowel-dark: #c99600;
+      --ending: #fbfbfb;
+      --ending-dark: #d9d9de;
+      --ending-ink: #1e5a32;
+      --radius: 18px;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    .muted { color: var(--muted); }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: saturate(180%) blur(18px);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner { display: flex; align-items: center; gap: 16px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+    .brand-title { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; line-height: 1.1; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .top-actions { display: flex; gap: 8px; }
+
+    /* ---------- Segmented controls ---------- */
+    .seg { display: inline-flex; background: #e9e9ee; border-radius: 999px; padding: 3px; gap: 2px; }
+    .seg-btn {
+      border: 0; background: transparent; color: #3a3a3c;
+      font-weight: 600; font-size: 14px; padding: 7px 16px; border-radius: 999px;
+      cursor: pointer; transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.is-active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+    .seg-sm .seg-btn { font-size: 13px; padding: 5px 12px; }
+    .seg-red .seg-btn.is-active { background: var(--red); color: #fff; }
+
+    /* ---------- Buttons ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 999px; font-weight: 600; font-size: 14px; padding: 9px 18px;
+      border: 1px solid transparent; cursor: pointer; transition: background .15s, transform .1s, box-shadow .15s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--red); color: #fff; box-shadow: 0 2px 0 var(--red-dark); }
+    .btn-primary:hover { background: #d8203d; }
+    .btn-primary.is-solved { background: #1f8a4c; box-shadow: 0 2px 0 #166a39; }
+    .btn-primary.is-solved:hover { background: #22994f; }
+    .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+    .btn-ghost:hover { background: #f0f0f3; }
+    .btn-dark { background: var(--ink); color: #fff; }
+    .btn-dark:hover { background: #333336; }
+    .btn-link { background: none; border: 0; color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; padding: 6px 8px; }
+    .btn-link:hover { color: var(--red); }
+
+    /* ---------- Filters ---------- */
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-top: 16px; padding-bottom: 4px; }
+    .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: #fff; border: 1px solid var(--line); color: #3a3a3c;
+      border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+    .pill .count { font-size: 11px; opacity: .6; }
+    .pill:hover { border-color: #c7c7cc; }
+    .pill.is-active { background: var(--c); border-color: var(--c); color: #fff; }
+    .pill.is-active .dot { background: #fff; }
+    .pill.is-active .count { opacity: .85; }
+
+    /* ---------- Layout pieces ---------- */
+    main { padding-top: 20px; padding-bottom: 48px; }
+    .panel { background: var(--card); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 24px rgba(0,0,0,.04); }
+    .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .panel-head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+    .panel-head p { color: var(--muted); font-size: 14px; margin-top: 2px; }
+    .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
+    .stat span { color: var(--muted); font-weight: 500; }
+    .stat b { font-weight: 800; }
+
+    .feedback { border-radius: 14px; padding: 12px 16px; font-size: 14px; font-weight: 500; border: 1px solid; line-height: 1.45; }
+    .feedback.is-success { background: #ecf8f0; border-color: #b6e3c6; color: #135c31; }
+    .feedback.is-warn { background: #fff8e6; border-color: #f5dc94; color: #6b4d00; }
+    .feedback.is-error { background: #fdeef0; border-color: #f4bcc5; color: #8a1024; }
+
+    /* ---------- Bricks ---------- */
+    .brick {
+      --b: var(--stem); --bd: var(--stem-dark); --bt: #fff;
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800;
+      color: var(--bt); background: var(--b);
+      border-radius: 6px; margin-top: 7px;
+      box-shadow: inset 0 -4px 0 var(--bd), inset 0 1px 0 rgba(255,255,255,.35), 0 2px 5px rgba(0,0,0,.14);
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    /* Studs on top of every brick */
+    .brick::before {
+      content: ""; position: absolute; left: 6px; right: 6px; top: -6px; height: 7px;
+      background: radial-gradient(ellipse 5px 3.5px at 50% 55%, var(--b) 92%, transparent 100%) 0 0 / 18px 7px repeat-x;
+      filter: drop-shadow(0 -1px 0 rgba(0,0,0,.08));
+    }
+    .brick-stem { --b: var(--stem); --bd: var(--stem-dark); --bt: #fff; }
+    .brick-vowel { --b: var(--vowel); --bd: var(--vowel-dark); --bt: #3d2a00; }
+    .brick-ending { --b: var(--ending); --bd: var(--ending-dark); --bt: var(--ending-ink); }
+    .brick-ending { box-shadow: inset 0 -4px 0 var(--bd), 0 0 0 1px #e3e3e8, 0 2px 5px rgba(0,0,0,.12); }
+    .brick-lg { font-size: clamp(15px, 3.6vw, 24px); min-width: min(120px, 100%); max-width: 100%; padding: 16px clamp(8px, 2vw, 20px) 18px; word-break: break-all; }
+    .brick-sm { font-size: 14px; min-width: 56px; padding: 9px 12px 11px; border: 0; cursor: grab; user-select: none; touch-action: manipulation; }
+    .brick-sm, .verb-card { -webkit-touch-callout: none; -webkit-user-select: none; }
+    .brick-sm { touch-action: none; }
+    .brick-sm:hover { transform: translateY(-2px); }
+    .touch-ghost { position: fixed; z-index: 100; pointer-events: none; margin: 0; opacity: .95; transform: scale(1.06) rotate(-2deg); box-shadow: 0 14px 30px rgba(0,0,0,.25) !important; transition: none !important; }
+    .verb-card.is-lifting { transform: scale(1.03); box-shadow: 0 10px 26px rgba(0,0,0,.16); border-color: var(--red); }
+    .brick-sm:active { cursor: grabbing; transform: translateY(1px); }
+    .brick-sm.is-placed { outline: 3px solid var(--red); outline-offset: 2px; }
+
+    /* ---------- Build track ---------- */
+    .track { display: flex; gap: 12px; }
+    .slot {
+      flex: 1 1 0; min-width: 0; min-height: 150px; border-radius: 16px;
+      border: 2px dashed var(--sc); background: color-mix(in srgb, var(--sc) 6%, #fff);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      padding: 14px; text-align: center; cursor: pointer; transition: all .16s ease;
+    }
+    .slot-stem { --sc: var(--stem); }
+    .slot-vowel { --sc: var(--vowel-dark); }
+    .slot-ending { --sc: #8e8e93; }
+    .slot-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .slot-empty { font-size: 13px; color: #a1a1a6; font-weight: 500; }
+    .slot-tip { font-size: 11px; color: #a1a1a6; }
+    .slot.has-brick { border-style: solid; border-color: var(--line); background: #fafafa; }
+    @media (max-width: 640px) {
+      .track { gap: 6px; }
+      .slot { min-height: 118px; padding: 10px 6px; }
+      .slot-label { font-size: 9px; letter-spacing: .03em; }
+      .slot-empty { font-size: 11px; }
+      .live-word { font-size: 28px; }
+      .panel-head h2 { font-size: 24px; }
+    }
+    .live-word { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800; font-size: 34px; letter-spacing: .02em; color: var(--ink); word-break: break-all; }
+    .live-word .ph { color: #c7c7cc; }
+
+    .prompt-card { padding: 24px 26px; }
+    .chip { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #f0f0f3; color: #3a3a3c; }
+    .chip-red { background: #fde8eb; color: var(--red-dark); }
+    .chip-blue { background: #e6eefb; color: var(--stem-dark); }
+    .prompt { font-size: clamp(22px, 3.4vw, 32px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin-top: 12px; }
+
+    .tray-box { padding: 16px 18px 20px; }
+    .tray-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .tray-title h4 { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .swatch { width: 14px; height: 14px; border-radius: 4px; background: var(--b); box-shadow: inset 0 -2px 0 var(--bd), 0 0 0 1px rgba(0,0,0,.06); }
+    .tray-row { display: flex; flex-wrap: wrap; gap: 10px 8px; }
+
+    /* ---------- Sorter ---------- */
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; min-height: 110px; }
+    .verb-card {
+      background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px;
+      cursor: grab; user-select: none; touch-action: manipulation;
+      transition: transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s, border-color .16s, opacity .16s;
+    }
+    .verb-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.07); }
+    .verb-card.is-selected { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.16); }
+    .verb-card.dragging { opacity: .45; transform: scale(.96); }
+    .verb-card .lv { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f0f0f3; color: var(--muted); }
+    .verb-card .lv.l2 { background: #fff3d1; color: #7a5800; }
+    .verb-card .lv.l3 { background: #e6eefb; color: var(--stem-dark); }
+
+    .bucket-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    .bucket {
+      background: #fff; border-radius: 16px; border: 2px solid transparent; overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.04);
+      cursor: pointer; display: flex; flex-direction: column; min-height: 150px; transition: all .18s ease;
+    }
+    .bucket-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; }
+    .bucket-head .bar { width: 6px; align-self: stretch; border-radius: 3px; background: var(--c); }
+    .bucket-head b { font-size: 15px; font-weight: 800; }
+    .bucket-head span { font-size: 12px; color: var(--muted); }
+    .bucket-items { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 16px; margin-top: auto; }
+    .bucket-chip { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 12%, #fff); color: var(--c); }
+
+    .drop-zone.drag-over { transform: scale(1.015); border-color: var(--red) !important; box-shadow: 0 0 0 4px rgba(200,16,46,.15); }
+    .slot-right { border-style: solid !important; border-color: #1f8a4c !important; box-shadow: 0 0 0 4px rgba(31,138,76,.15); }
+    .slot-wrong { border-style: solid !important; border-color: #e11d48 !important; box-shadow: 0 0 0 4px rgba(225,29,72,.14); }
+    .verb-card:focus-visible, .bucket:focus-visible, .slot:focus-visible, .brick-sm:focus-visible, .btn:focus-visible, .seg-btn:focus-visible, .pill:focus-visible {
+      outline: 3px solid var(--red); outline-offset: 2px;
+    }
+
+    @keyframes popIn { 0% { transform: scale(.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop { animation: popIn .22s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-4px); } }
+    .animate-shake { animation: shake .32s ease-in-out; }
+    @media (prefers-reduced-motion: reduce) { .animate-pop, .animate-shake { animation: none; } }
+
+    /* ---------- Quiz ---------- */
+    .option-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .option {
+      display: flex; align-items: center; gap: 12px; text-align: left;
+      background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px;
+      font-size: 16px; font-weight: 600; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, transform .1s;
+    }
+    .option.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 18px; font-weight: 800; }
+    .option:hover:not(:disabled) { border-color: #b8b8be; background: #fafafa; }
+    .option:active:not(:disabled) { transform: scale(.99); }
+    .option .key { flex: none; width: 26px; height: 26px; border-radius: 8px; background: #f0f0f3; color: var(--muted); font: 700 12px 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; }
+    .option:disabled { cursor: default; }
+    .option.is-right { border-color: #1f8a4c; background: #ecf8f0; }
+    .option.is-right .key { background: #1f8a4c; color: #fff; }
+    .option.is-wrong { border-color: #e11d48; background: #fdeef0; }
+    .option.is-wrong .key { background: #e11d48; color: #fff; }
+    .answer-input {
+      flex: 1 1 260px; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 16px;
+      font-size: 18px; font-weight: 600; outline: none; background: #fff; color: var(--ink);
+    }
+    .answer-input.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800; }
+    .answer-input:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba(200,16,46,.12); }
+    .answer-input.is-right { border-color: #1f8a4c; background: #ecf8f0; }
+    .answer-input.is-wrong { border-color: #e11d48; background: #fdeef0; }
+    .option:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+    /* ---------- Modals ---------- */
+    .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.38); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal.hidden { display: none; }
+    .modal-box { background: #fff; border-radius: 20px; width: 100%; max-width: 900px; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+    .modal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+    .modal-head h3 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+    .modal-close { border: 0; background: #f0f0f3; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; color: #3a3a3c; }
+    .modal-close:hover { background: #e5e5ea; }
+    .search { border: 1px solid var(--line); background: #f5f5f7; border-radius: 999px; padding: 7px 14px; font-size: 13px; min-width: 220px; outline: none; }
+    .search:focus { border-color: var(--red); background: #fff; }
+    .lv.l1, .lvtag.l1 { background: #f0f0f3; color: var(--muted); }
+    .lvtag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+    .lvtag.l2 { background: #fff3d1; color: #7a5800; }
+    .lvtag.l3 { background: #e6eefb; color: var(--stem-dark); }
+    .gtable { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .gtable th, .gtable td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+    .gtable th { font-family: 'Inter', sans-serif; font-weight: 700; color: #3a3a3c; white-space: nowrap; }
+    .gtable tr.head th { background: #f5f5f7; }
+    .gtable tr.sep th, .gtable tr.sep td { border-top: 2px solid #d1d1d6; }
+    .gtable b { color: var(--red); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <img src="icon.png" alt="" width="40" height="40" />
+        <div>
+          <div class="brand-title">Noun Trainer</div>
+          <div class="brand-sub">CE Latin &middot; Levels 1 to 3</div>
+        </div>
+      </div>
+      <div class="seg" role="tablist" aria-label="Mode">
+        <button type="button" id="tab-sorter" role="tab" onclick="switchMode('sorter')" class="seg-btn is-active">Sort</button>
+        <button type="button" id="tab-builder" role="tab" onclick="switchMode('builder')" class="seg-btn">Build</button>
+        <button type="button" id="tab-quiz" role="tab" onclick="switchMode('quiz')" class="seg-btn">Quiz</button>
+      </div>
+      <div class="top-actions">
+        <button type="button" onclick="toggleModal('list-modal')" class="btn btn-ghost">Noun list <span id="header-count" class="muted"></span></button>
+        <button type="button" onclick="toggleModal('grammar-modal')" class="btn btn-ghost">Grammar</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Filters shared by every mode -->
+  <div class="wrap filters">
+    <div class="filter-group">
+      <span class="label">Level</span>
+      <div class="seg seg-sm">
+        <button type="button" onclick="setLevelFilter('1')" id="lvl-1" class="seg-btn">Level 1</button>
+        <button type="button" onclick="setLevelFilter('2')" id="lvl-2" class="seg-btn">Level 2</button>
+        <button type="button" onclick="setLevelFilter('3')" id="lvl-3" class="seg-btn is-active">Level 3</button>
+      </div>
+      <label class="text-xs font-semibold muted flex items-center gap-1.5 cursor-pointer" title="Only the nouns first prescribed at this level">
+        <input type="checkbox" id="new-only" onchange="setNewOnly(this.checked)" style="accent-color:var(--red)" /> New at this level only
+      </label>
+    </div>
+    <div class="filter-group">
+      <span class="label">Declensions</span>
+      <button type="button" onclick="toggleDeclFilter('1')" id="filter-pill-1" class="pill is-active" style="--c:#c8102e"><span class="dot"></span>1st <span id="count-pill-1" class="count"></span></button>
+      <button type="button" onclick="toggleDeclFilter('2')" id="filter-pill-2" class="pill is-active" style="--c:#d46a00"><span class="dot"></span>2nd <span id="count-pill-2" class="count"></span></button>
+      <button type="button" onclick="toggleDeclFilter('3')" id="filter-pill-3" class="pill is-active" style="--c:#1f8a4c"><span class="dot"></span>3rd <span id="count-pill-3" class="count"></span></button>
+      <button type="button" onclick="toggleDeclFilter('5')" id="filter-pill-5" class="pill is-active" style="--c:#1f5fc4"><span class="dot"></span>5th <span id="count-pill-5" class="count"></span></button>
+      <button type="button" onclick="selectAllDecls()" class="btn-link">Select all</button>
+    </div>
+  </div>
+  <div id="case-filters" class="wrap filters hidden" style="padding-top:8px">
+    <div class="filter-group">
+      <span class="label">Cases</span>
+      <button type="button" class="pill is-active" style="--c:#48484d" data-case="0" onclick="toggleCase(0)">Nom</button>
+      <button type="button" class="pill is-active" style="--c:#48484d" data-case="1" onclick="toggleCase(1)">Voc</button>
+      <button type="button" class="pill is-active" style="--c:#48484d" data-case="2" onclick="toggleCase(2)">Acc</button>
+      <button type="button" class="pill is-active" style="--c:#48484d" data-case="3" onclick="toggleCase(3)">Gen</button>
+      <button type="button" class="pill is-active" style="--c:#48484d" data-case="4" onclick="toggleCase(4)">Dat</button>
+      <button type="button" class="pill is-active" style="--c:#48484d" data-case="5" onclick="toggleCase(5)">Abl</button>
+    </div>
+    <div class="filter-group">
+      <span class="label">Number</span>
+      <div class="seg seg-sm">
+        <button type="button" class="seg-btn is-active" data-number="both" onclick="setNumber('both')">Both</button>
+        <button type="button" class="seg-btn" data-number="sg" onclick="setNumber('sg')">Singular</button>
+        <button type="button" class="seg-btn" data-number="pl" onclick="setNumber('pl')">Plural</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap flex-1 w-full">
+
+    <!-- ===================== SORT ===================== -->
+    <section id="view-sorter" class="space-y-5">
+      <div class="panel-head">
+        <div>
+          <h2 id="sorter-title">Sort by declension</h2>
+          <p>Drag each noun into its box (on a touch screen, press and hold a card first), or tap a noun and then tap its box.</p>
+        </div>
+        <div class="stats">
+          <div class="seg seg-sm seg-red">
+            <button type="button" class="seg-btn is-active" data-sortby="decl" onclick="setSortBy('decl')">Declension</button>
+            <button type="button" class="seg-btn" data-sortby="gender" onclick="setSortBy('gender')">Gender</button>
+          </div>
+          <div class="stat"><span>Pool</span><b id="sorter-pool-size"></b></div>
+          <div class="stat"><span>Sorted</span><b id="sorter-score">0</b></div>
+          <div class="stat"><span>Streak</span><b id="sorter-streak">0 &#128293;</b></div>
+          <button type="button" onclick="dealSorterDeck()" class="btn btn-dark">New hand</button>
+        </div>
+      </div>
+      <div id="sorter-feedback" class="feedback hidden" aria-live="polite"></div>
+      <div class="panel" style="padding:18px 20px 20px">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="label">To sort &middot; <span id="remaining-count">8</span> left</span>
+          <span class="text-xs muted">Tip: the genitive gives away the declension (-ae, -i, -is, -ei)</span>
+        </div>
+        <div id="sorter-cards-container" class="card-grid"></div>
+      </div>
+      <div id="sorter-buckets-grid" class="bucket-grid"></div>
+    </section>
+
+    <!-- ===================== BUILD ===================== -->
+    <section id="view-builder" class="hidden space-y-5">
+      <div class="panel-head">
+        <div>
+          <h2>Build the noun</h2>
+          <p>Snap a <b style="color:var(--stem)">stem</b> and an <b style="color:var(--ending-ink)">ending</b> together to make the form asked for.</p>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>Built</span><b id="builder-score">0</b></div>
+          <div class="stat" title="Correct in a row without hints"><span>Streak</span><b id="builder-streak">0 &#128293;</b></div>
+        </div>
+      </div>
+
+      <div class="panel prompt-card">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="builder-case-badge" class="chip chip-red"></span>
+          <span id="builder-decl-badge" class="chip chip-blue"></span>
+          <span id="builder-level-badge" class="chip"></span>
+        </div>
+        <h3 class="prompt" id="builder-english-prompt">&nbsp;</h3>
+        <p class="text-sm muted mt-2">Noun: <span id="builder-dict-entry" class="mono" style="color:var(--ink)"></span></p>
+      </div>
+
+      <div class="panel" style="padding:20px">
+        <div class="track">
+          <div id="slot-stem" data-slot="stem" tabindex="0" role="button" aria-label="Stem slot"
+               ondragover="handleSlotDragOver(event)" ondragleave="handleSlotDragLeave(event)" ondrop="handleSlotDrop(event, 'stem')"
+               onclick="handleSlotClick('stem')" class="slot slot-stem drop-zone">
+            <span class="slot-label">1 &middot; Stem</span>
+            <div id="slot-stem-content"></div>
+          </div>
+          <div id="slot-ending" data-slot="ending" tabindex="0" role="button" aria-label="Ending slot"
+               ondragover="handleSlotDragOver(event)" ondragleave="handleSlotDragLeave(event)" ondrop="handleSlotDrop(event, 'ending')"
+               onclick="handleSlotClick('ending')" class="slot slot-ending drop-zone">
+            <span class="slot-label">2 &middot; Case ending</span>
+            <div id="slot-ending-content"></div>
+          </div>
+        </div>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="label mb-1">Your noun</div>
+            <div id="builder-live-word" class="live-word">_ _</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="clearBuilderSlots()" class="btn-link">Clear</button>
+            <button type="button" onclick="nextBuilderChallenge()" class="btn btn-ghost">Skip</button>
+            <button type="button" onclick="showBuilderHint()" class="btn btn-ghost">&#128161; Hint</button>
+            <button type="button" id="builder-check-btn" onclick="checkBuiltNoun()" class="btn btn-primary">Check &#10003;</button>
+          </div>
+        </div>
+        <div id="builder-feedback" class="feedback hidden mt-4" aria-live="polite"></div>
+        <p class="text-xs muted mt-3">Tap a brick to snap it in, or drag it. Tap a slot to take its brick out. Press Enter to check. Ø means no ending: the form is the bare nominative.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="panel tray-box">
+          <div class="tray-title">
+            <h4><span class="swatch" style="--b:var(--stem);--bd:var(--stem-dark)"></span>Stems</h4>
+            <span class="text-xs muted">from the genitive</span>
+          </div>
+          <div id="tray-stem" class="tray-row"></div>
+        </div>
+        <div class="panel tray-box md:col-span-2">
+          <div class="tray-title">
+            <h4><span class="swatch" style="--b:var(--ending);--bd:var(--ending-dark)"></span>Case endings</h4>
+            <span class="text-xs muted">Ø = no ending</span>
+          </div>
+          <div id="tray-ending" class="tray-row"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== QUIZ ===================== -->
+    <section id="view-quiz" class="hidden space-y-5">
+      <div class="panel-head">
+        <div>
+          <h2>Quiz yourself</h2>
+          <p>Translate noun forms both ways and name their case. Rounds of 10, with multiple choice and typed answers.</p>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>Score</span><b id="quiz-score">0 / 0</b></div>
+          <div class="stat"><span>Streak</span><b id="quiz-streak">0 &#128293;</b></div>
+          <button type="button" onclick="newQuizRound()" class="btn btn-dark">New round</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div class="filter-group">
+          <span class="label">Questions</span>
+          <div class="seg seg-sm seg-red" data-group="dir">
+            <button type="button" class="seg-btn is-active" data-val="all" onclick="setQuizOption('dir','all')">Mixed</button>
+            <button type="button" class="seg-btn" data-val="la-en" onclick="setQuizOption('dir','la-en')">Latin &rarr; English</button>
+            <button type="button" class="seg-btn" data-val="en-la" onclick="setQuizOption('dir','en-la')">English &rarr; Latin</button>
+            <button type="button" class="seg-btn" data-val="parse" onclick="setQuizOption('dir','parse')">Case &amp; number</button>
+          </div>
+        </div>
+        <div class="filter-group">
+          <span class="label">Answers</span>
+          <div class="seg seg-sm" data-group="type">
+            <button type="button" class="seg-btn is-active" data-val="mixed" onclick="setQuizOption('type','mixed')">Mixed</button>
+            <button type="button" class="seg-btn" data-val="mcq" onclick="setQuizOption('type','mcq')">Multiple choice</button>
+            <button type="button" class="seg-btn" data-val="typed" onclick="setQuizOption('type','typed')">Typed</button>
+          </div>
+        </div>
+      </div>
+      <div id="quiz-card" class="panel prompt-card"></div>
+    </section>
+  </main>
+
+  <!-- ===================== NOUN LIST ===================== -->
+  <div id="list-modal" role="dialog" aria-modal="true" aria-label="Noun list" onclick="if (event.target === this) toggleModal('list-modal')" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3>Noun list</h3>
+          <p class="text-xs muted" id="list-sub"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="list-search" oninput="renderNounDirectory()" placeholder="Search Latin or English" class="search" />
+          <button type="button" onclick="toggleModal('list-modal')" class="modal-close" aria-label="Close">&times;</button>
+        </div>
+      </div>
+      <div id="list-body" class="p-6 overflow-y-auto space-y-6 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ===================== GRAMMAR ===================== -->
+  <div id="grammar-modal" role="dialog" aria-modal="true" aria-label="Grammar" onclick="if (event.target === this) toggleModal('grammar-modal')" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3>Grammar</h3>
+          <p class="text-xs muted">The cases, and the endings of the 1st, 2nd, 3rd and 5th declensions</p>
+        </div>
+        <button type="button" onclick="toggleModal('grammar-modal')" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-6 text-sm">
+        <div>
+          <h4 class="font-bold mb-2">What each case does</h4>
+          <table class="gtable">
+            <tr><th>Nominative</th><td>subject (doer) of the verb</td><td class="mono">servus laborat.</td></tr>
+            <tr><th>Vocative</th><td>the person spoken to</td><td class="mono">serve, quid facis?</td></tr>
+            <tr><th>Accusative</th><td>object of the verb</td><td class="mono">servum punio.</td></tr>
+            <tr><th>Genitive</th><td>"of"</td><td class="mono">dominus servi est saevus.</td></tr>
+            <tr><th>Dative</th><td>"to", "for"</td><td class="mono">pecuniam servo dat.</td></tr>
+            <tr><th>Ablative</th><td>"by", "with", "from"</td><td class="mono">puerum gladio vulnerat.</td></tr>
+          </table>
+        </div>
+        <div class="overflow-x-auto">
+          <h4 class="font-bold mb-2">1st and 2nd declensions (Level 1)</h4>
+          <table class="gtable mono">
+            <tr class="head"><th></th><th>puella (f)</th><th>servus (m)</th><th>puer (m)</th><th>ager (m)</th><th>bellum (n)</th></tr>
+            <tr><th>Nom</th><td>puell<b>a</b></td><td>serv<b>us</b></td><td>puer</td><td>ager</td><td>bell<b>um</b></td></tr>
+            <tr><th>Voc</th><td>puell<b>a</b></td><td>serv<b>e</b></td><td>puer</td><td>ager</td><td>bell<b>um</b></td></tr>
+            <tr><th>Acc</th><td>puell<b>am</b></td><td>serv<b>um</b></td><td>puer<b>um</b></td><td>agr<b>um</b></td><td>bell<b>um</b></td></tr>
+            <tr><th>Gen</th><td>puell<b>ae</b></td><td>serv<b>i</b></td><td>puer<b>i</b></td><td>agr<b>i</b></td><td>bell<b>i</b></td></tr>
+            <tr><th>Dat</th><td>puell<b>ae</b></td><td>serv<b>o</b></td><td>puer<b>o</b></td><td>agr<b>o</b></td><td>bell<b>o</b></td></tr>
+            <tr><th>Abl</th><td>puell<b>a</b></td><td>serv<b>o</b></td><td>puer<b>o</b></td><td>agr<b>o</b></td><td>bell<b>o</b></td></tr>
+            <tr class="sep"><th>Nom pl</th><td>puell<b>ae</b></td><td>serv<b>i</b></td><td>puer<b>i</b></td><td>agr<b>i</b></td><td>bell<b>a</b></td></tr>
+            <tr><th>Voc pl</th><td>puell<b>ae</b></td><td>serv<b>i</b></td><td>puer<b>i</b></td><td>agr<b>i</b></td><td>bell<b>a</b></td></tr>
+            <tr><th>Acc pl</th><td>puell<b>as</b></td><td>serv<b>os</b></td><td>puer<b>os</b></td><td>agr<b>os</b></td><td>bell<b>a</b></td></tr>
+            <tr><th>Gen pl</th><td>puell<b>arum</b></td><td>serv<b>orum</b></td><td>puer<b>orum</b></td><td>agr<b>orum</b></td><td>bell<b>orum</b></td></tr>
+            <tr><th>Dat pl</th><td>puell<b>is</b></td><td>serv<b>is</b></td><td>puer<b>is</b></td><td>agr<b>is</b></td><td>bell<b>is</b></td></tr>
+            <tr><th>Abl pl</th><td>puell<b>is</b></td><td>serv<b>is</b></td><td>puer<b>is</b></td><td>agr<b>is</b></td><td>bell<b>is</b></td></tr>
+          </table>
+          <p class="text-xs muted mt-2">Watch out: <span class="mono">filius</span> has vocative <span class="mono">fili</span>; <span class="mono">dea</span> and <span class="mono">filia</span> have dative and ablative plural <span class="mono">deabus, filiabus</span>; <span class="mono">deus</span> has plural <span class="mono">dei</span> or <span class="mono">di</span>, and <span class="mono">deis</span> or <span class="mono">dis</span>; <span class="mono">locus</span> has a neuter plural <span class="mono">loca</span>.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <h4 class="font-bold mb-2">3rd declension (Level 2) and 5th declension (Level 3)</h4>
+          <table class="gtable mono">
+            <tr class="head"><th></th><th>rex (m)</th><th>opus (n)</th><th>urbs (f, i-stem)</th><th>res (f)</th></tr>
+            <tr><th>Nom</th><td>rex</td><td>opus</td><td>urbs</td><td>r<b>es</b></td></tr>
+            <tr><th>Voc</th><td>rex</td><td>opus</td><td>urbs</td><td>r<b>es</b></td></tr>
+            <tr><th>Acc</th><td>reg<b>em</b></td><td>opus</td><td>urb<b>em</b></td><td>r<b>em</b></td></tr>
+            <tr><th>Gen</th><td>reg<b>is</b></td><td>oper<b>is</b></td><td>urb<b>is</b></td><td>r<b>ei</b></td></tr>
+            <tr><th>Dat</th><td>reg<b>i</b></td><td>oper<b>i</b></td><td>urb<b>i</b></td><td>r<b>ei</b></td></tr>
+            <tr><th>Abl</th><td>reg<b>e</b></td><td>oper<b>e</b></td><td>urb<b>e</b></td><td>r<b>e</b></td></tr>
+            <tr class="sep"><th>Nom pl</th><td>reg<b>es</b></td><td>oper<b>a</b></td><td>urb<b>es</b></td><td>r<b>es</b></td></tr>
+            <tr><th>Voc pl</th><td>reg<b>es</b></td><td>oper<b>a</b></td><td>urb<b>es</b></td><td>r<b>es</b></td></tr>
+            <tr><th>Acc pl</th><td>reg<b>es</b></td><td>oper<b>a</b></td><td>urb<b>es</b></td><td>r<b>es</b></td></tr>
+            <tr><th>Gen pl</th><td>reg<b>um</b></td><td>oper<b>um</b></td><td>urb<b>ium</b></td><td>r<b>erum</b></td></tr>
+            <tr><th>Dat pl</th><td>reg<b>ibus</b></td><td>oper<b>ibus</b></td><td>urb<b>ibus</b></td><td>r<b>ebus</b></td></tr>
+            <tr><th>Abl pl</th><td>reg<b>ibus</b></td><td>oper<b>ibus</b></td><td>urb<b>ibus</b></td><td>r<b>ebus</b></td></tr>
+          </table>
+          <p class="text-xs muted mt-2">Find the 3rd declension stem from the genitive: <span class="mono">rex, regis &rarr; reg-</span>. Neuters keep the nominative form in the accusative and end in -a in the plural. Some nouns (i-stems such as <span class="mono">civis, navis, urbs, mons, pars, nox</span>) have genitive plural -ium; <span class="mono">mare</span> and <span class="mono">animal</span> also have ablative -i and plural -ia.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================= DATA =================
+    // Prescribed nouns from the ISEB CE Classics syllabus (V7.1, Appendix I), at the level each is prescribed.
+    // N(nominative, genitive, declension, gender, level, meanings, options)
+    // options: num "sg" (singular only) or "pl" (plural only); istem (3rd decl i-stem); proper; plNeut (2nd decl noun with neuter plural)
+    function N(nom, gen, decl, gender, level, meaning, opt = {}) {
+      return { id: nom, nom, gen, decl, gender, level, meaning, ...opt };
+    }
+
+    const NOUNS_DB = [
+      // ---- 1st declension ----
+      N("agricola", "agricolae", 1, "m", 1, "farmer"),
+      N("ancilla", "ancillae", 1, "f", 1, "maidservant, slave-girl"),
+      N("aqua", "aquae", 1, "f", 1, "water", { num: "sg" }),
+      N("cena", "cenae", 1, "f", 1, "dinner, meal"),
+      N("dea", "deae", 1, "f", 1, "goddess", { abus: true }),
+      N("domina", "dominae", 1, "f", 1, "mistress"),
+      N("epistula", "epistulae", 1, "f", 1, "letter"),
+      N("femina", "feminae", 1, "f", 1, "woman"),
+      N("filia", "filiae", 1, "f", 1, "daughter", { abus: true }),
+      N("Graecia", "Graeciae", 1, "f", 1, "Greece", { num: "sg", proper: true }),
+      N("hasta", "hastae", 1, "f", 1, "spear"),
+      N("incola", "incolae", 1, "mf", 1, "inhabitant"),
+      N("insula", "insulae", 1, "f", 1, "island, block of flats"),
+      N("ira", "irae", 1, "f", 1, "anger", { num: "sg" }),
+      N("nauta", "nautae", 1, "m", 1, "sailor"),
+      N("patria", "patriae", 1, "f", 1, "country, homeland"),
+      N("pecunia", "pecuniae", 1, "f", 1, "money", { num: "sg" }),
+      N("poeta", "poetae", 1, "m", 1, "poet"),
+      N("puella", "puellae", 1, "f", 1, "girl"),
+      N("regina", "reginae", 1, "f", 1, "queen"),
+      N("Roma", "Romae", 1, "f", 1, "Rome", { num: "sg", proper: true }),
+      N("sagitta", "sagittae", 1, "f", 1, "arrow"),
+      N("terra", "terrae", 1, "f", 1, "land, earth"),
+      N("Troia", "Troiae", 1, "f", 1, "Troy", { num: "sg", proper: true }),
+      N("turba", "turbae", 1, "f", 1, "crowd"),
+      N("unda", "undae", 1, "f", 1, "wave"),
+      N("via", "viae", 1, "f", 1, "road, street"),
+      N("villa", "villae", 1, "f", 1, "villa, country house"),
+      N("copiae", "copiarum", 1, "f", 2, "troops, forces", { num: "pl" }),
+      N("mora", "morae", 1, "f", 2, "delay"),
+      N("hora", "horae", 1, "f", 3, "hour"),
+
+      // ---- 2nd declension ----
+      N("ager", "agri", 2, "m", 1, "field"),
+      N("amicus", "amici", 2, "m", 1, "friend"),
+      N("captivus", "captivi", 2, "m", 1, "prisoner, captive"),
+      N("cibus", "cibi", 2, "m", 1, "food", { num: "sg" }),
+      N("deus", "dei", 2, "m", 1, "god", { deus: true }),
+      N("dominus", "domini", 2, "m", 1, "master"),
+      N("equus", "equi", 2, "m", 1, "horse"),
+      N("filius", "filii", 2, "m", 1, "son"),
+      N("gladius", "gladii", 2, "m", 1, "sword"),
+      N("hortus", "horti", 2, "m", 1, "garden"),
+      N("liber", "libri", 2, "m", 1, "book"),
+      N("libertus", "liberti", 2, "m", 1, "freedman"),
+      N("locus", "loci", 2, "m", 1, "place", { plNeut: true }),
+      N("magister", "magistri", 2, "m", 1, "teacher, master"),
+      N("maritus", "mariti", 2, "m", 1, "husband"),
+      N("murus", "muri", 2, "m", 1, "wall"),
+      N("nuntius", "nuntii", 2, "m", 1, "messenger"),
+      N("puer", "pueri", 2, "m", 1, "boy"),
+      N("servus", "servi", 2, "m", 1, "slave"),
+      N("socius", "socii", 2, "m", 1, "ally, companion"),
+      N("ventus", "venti", 2, "m", 1, "wind"),
+      N("vir", "viri", 2, "m", 1, "man"),
+      N("aurum", "auri", 2, "n", 1, "gold", { num: "sg" }),
+      N("auxilium", "auxilii", 2, "n", 1, "help", { num: "sg" }),
+      N("bellum", "belli", 2, "n", 1, "war"),
+      N("caelum", "caeli", 2, "n", 1, "sky", { num: "sg" }),
+      N("consilium", "consilii", 2, "n", 1, "plan, advice"),
+      N("forum", "fori", 2, "n", 1, "forum, marketplace"),
+      N("oppidum", "oppidi", 2, "n", 1, "town"),
+      N("periculum", "periculi", 2, "n", 1, "danger"),
+      N("proelium", "proelii", 2, "n", 1, "battle"),
+      N("scutum", "scuti", 2, "n", 1, "shield"),
+      N("templum", "templi", 2, "n", 1, "temple"),
+      N("verbum", "verbi", 2, "n", 1, "word"),
+      N("vinum", "vini", 2, "n", 1, "wine", { num: "sg" }),
+      N("liberi", "liberorum", 2, "m", 2, "children", { num: "pl" }),
+      N("arma", "armorum", 2, "n", 2, "weapons, arms", { num: "pl" }),
+      N("donum", "doni", 2, "n", 2, "gift"),
+      N("annus", "anni", 2, "m", 3, "year"),
+      N("somnus", "somni", 2, "m", 3, "sleep", { num: "sg" }),
+      N("praemium", "praemii", 2, "n", 3, "prize, reward"),
+      N("telum", "teli", 2, "n", 3, "spear, weapon"),
+
+      // ---- 3rd declension ----
+      N("civis", "civis", 3, "m", 2, "citizen", { istem: true }),
+      N("clamor", "clamoris", 3, "m", 2, "shout"),
+      N("comes", "comitis", 3, "mf", 2, "companion"),
+      N("corpus", "corporis", 3, "n", 2, "body"),
+      N("dux", "ducis", 3, "m", 2, "leader, general"),
+      N("flumen", "fluminis", 3, "n", 2, "river"),
+      N("frater", "fratris", 3, "m", 2, "brother"),
+      N("homo", "hominis", 3, "mf", 2, "man, person"),
+      N("hostes", "hostium", 3, "m", 2, "enemy", { num: "pl", istem: true, stem: "host" }),
+      N("iter", "itineris", 3, "n", 2, "journey, march"),
+      N("iuvenis", "iuvenis", 3, "m", 2, "young man"),
+      N("lux", "lucis", 3, "f", 2, "light"),
+      N("mare", "maris", 3, "n", 2, "sea", { istem: true }),
+      N("mater", "matris", 3, "f", 2, "mother"),
+      N("miles", "militis", 3, "m", 2, "soldier"),
+      N("mons", "montis", 3, "m", 2, "mountain", { istem: true }),
+      N("mors", "mortis", 3, "f", 2, "death", { istem: true }),
+      N("mulier", "mulieris", 3, "f", 2, "woman"),
+      N("navis", "navis", 3, "f", 2, "ship", { istem: true }),
+      N("nomen", "nominis", 3, "n", 2, "name"),
+      N("parens", "parentis", 3, "mf", 2, "parent"),
+      N("pars", "partis", 3, "f", 2, "part", { istem: true }),
+      N("pater", "patris", 3, "m", 2, "father"),
+      N("rex", "regis", 3, "m", 2, "king"),
+      N("senex", "senis", 3, "m", 2, "old man"),
+      N("soror", "sororis", 3, "f", 2, "sister"),
+      N("urbs", "urbis", 3, "f", 2, "city", { istem: true }),
+      N("uxor", "uxoris", 3, "f", 2, "wife"),
+      N("virtus", "virtutis", 3, "f", 2, "courage", { num: "sg" }),
+      N("vox", "vocis", 3, "f", 2, "voice"),
+      N("vulnus", "vulneris", 3, "n", 2, "wound"),
+      N("animal", "animalis", 3, "n", 3, "animal", { istem: true }),
+      N("custos", "custodis", 3, "m", 3, "guard"),
+      N("gens", "gentis", 3, "f", 3, "race, tribe, nation", { istem: true }),
+      N("labor", "laboris", 3, "m", 3, "task, work"),
+      N("nox", "noctis", 3, "f", 3, "night", { istem: true }),
+      N("opus", "operis", 3, "n", 3, "task, piece of work"),
+      N("princeps", "principis", 3, "m", 3, "chief, leader"),
+      N("tempestas", "tempestatis", 3, "f", 3, "storm, weather"),
+
+      // ---- 5th declension ----
+      N("dies", "diei", 5, "m", 3, "day"),
+      N("fides", "fidei", 5, "f", 3, "honesty, faith", { num: "sg" }),
+      N("res", "rei", 5, "f", 3, "thing, affair"),
+      N("spes", "spei", 5, "f", 3, "hope", { num: "sg" })
+    ];
+
+    const DECL_META = {
+      1: { name: "1st Declension", short: "1st", color: "#c8102e", desc: "Genitive in -ae (puella, puellae)" },
+      2: { name: "2nd Declension", short: "2nd", color: "#d46a00", desc: "Genitive in -i (servus, servi; bellum, belli)" },
+      3: { name: "3rd Declension", short: "3rd", color: "#1f8a4c", desc: "Genitive in -is (rex, regis)" },
+      5: { name: "5th Declension", short: "5th", color: "#1f5fc4", desc: "Genitive in -ei (res, rei)" }
+    };
+    const GENDER_META = {
+      m: { name: "Masculine", color: "#1f5fc4", desc: "m." },
+      f: { name: "Feminine", color: "#c8102e", desc: "f." },
+      n: { name: "Neuter", color: "#48484d", desc: "n." }
+    };
+    const CASES = ["nominative", "vocative", "accusative", "genitive", "dative", "ablative"];
+    const CASE_SHORT = ["Nom", "Voc", "Acc", "Gen", "Dat", "Abl"];
+
+    // Genitive stem: the genitive minus its ending
+    function stemOf(n) {
+      if (n.stem) return n.stem;
+      const g = n.gen;
+      if (n.num === "pl") {
+        if (n.decl === 1) return g.slice(0, -4);       // copiarum -> copi
+        if (n.decl === 2) return g.slice(0, -4);       // liberorum -> liber
+      }
+      if (n.decl === 1) return g.slice(0, -2);         // -ae
+      if (n.decl === 2) return g.slice(0, -1);         // -i
+      if (n.decl === 3) return g.slice(0, -2);         // -is
+      if (n.decl === 5) return g.slice(0, -2);         // -ei
+    }
+
+    // One form: { stem, ending, full, alts: [other accepted spellings] }
+    function nounForm(n, num, c) {
+      const stem = stemOf(n);
+      const pl = num === "pl";
+      const make = (s, e, alts = []) => ({ stem: s, ending: e, full: s + (e === "Ø" ? "" : e), alts });
+      const neut = n.gender === "n";
+
+      if (n.decl === 1) {
+        const sg = ["a", "a", "am", "ae", "ae", "a"];
+        const p = ["ae", "ae", "as", "arum", "is", "is"];
+        if (pl && n.abus && c >= 4) return make(stem, "abus", [stem + "is"]);
+        return make(stem, pl ? p[c] : sg[c]);
+      }
+
+      if (n.decl === 2) {
+        if (neut) {
+          const sg = ["um", "um", "um", "i", "o", "o"], p = ["a", "a", "a", "orum", "is", "is"];
+          return make(stem, pl ? p[c] : sg[c]);
+        }
+        if (pl) {
+          if (n.plNeut) { const p = ["a", "a", "a", "orum", "is", "is"]; return make(stem, p[c], c <= 2 ? [stem + "i", stem + "os"].filter((x, i) => (c === 2 ? i === 1 : i === 0)) : []); }
+          const p = ["i", "i", "os", "orum", "is", "is"];
+          if (n.deus && c <= 1) return make(stem, "i", ["di"]);
+          if (n.deus && c >= 4) return make(stem, "is", ["dis"]);
+          return make(stem, p[c]);
+        }
+        const usNoun = n.nom.endsWith("us");
+        if (!usNoun) {
+          // puer, ager, magister, liber, vir: nominative and vocative are the bare nominative
+          if (c <= 1) return make(n.nom, "Ø");
+          return make(stem, ["", "", "um", "i", "o", "o"][c]);
+        }
+        if (c === 1) {
+          if (n.deus) return make(stem, "us");
+          if (stem.endsWith("i")) return make(stem, "Ø"); // fili, nunti
+          return make(stem, "e");
+        }
+        return make(stem, ["us", "e", "um", "i", "o", "o"][c]);
+      }
+
+      if (n.decl === 3) {
+        if (!pl) {
+          if (c <= 1 || (neut && c === 2)) return make(n.nom, "Ø");
+          if (neut && n.istem && c === 5) return make(stem, "i");
+          return make(stem, ["", "", "em", "is", "i", "e"][c]);
+        }
+        if (neut) {
+          const a = n.istem ? "ia" : "a";
+          if (c <= 2) return make(stem, a);
+          if (c === 3) return make(stem, n.istem ? "ium" : "um");
+          return make(stem, "ibus");
+        }
+        if (c <= 2) return make(stem, "es");
+        if (c === 3) return make(stem, n.istem ? "ium" : "um");
+        return make(stem, "ibus");
+      }
+
+      if (n.decl === 5) {
+        const sg = ["es", "es", "em", "ei", "ei", "e"], p = ["es", "es", "es", "erum", "ebus", "ebus"];
+        return make(stem, pl ? p[c] : sg[c]);
+      }
+    }
+
+    function hasNumber(n, num) { return !n.num || n.num === num; }
+
+    // ---------- English ----------
+    const EN_PLURAL = { man: "men", woman: "women", person: "people", wife: "wives", child: "children", "old man": "old men", "young man": "young men", freedman: "freedmen" };
+    function pluralise(w) {
+      if (EN_PLURAL[w]) return EN_PLURAL[w];
+      const words = w.split(" ");
+      const last = words.pop();
+      let p;
+      if (EN_PLURAL[last]) p = EN_PLURAL[last];
+      else if (/[^aeiou]y$/.test(last)) p = last.slice(0, -1) + "ies";
+      else if (/(s|x|z|ch|sh)$/.test(last)) p = last + "es";
+      else p = last + "s";
+      return [...words, p].join(" ");
+    }
+    const glossesOf = n => n.meaning.split(",").map(s => s.trim()).filter(Boolean);
+
+    // The English shown for a form: { prompt, accepts: Set of normalised answers }
+    function englishFor(n, num, c, gloss) {
+      const g = gloss || glossesOf(n)[0];
+      const word = (num === "pl" && n.num !== "pl") ? pluralise(g) : g;
+      const the = n.proper ? "" : "the ";
+      switch (c) {
+        case 0: return `${the}${word} (subject)`;
+        case 1: return `O ${word}`;
+        case 2: return `${the}${word} (object)`;
+        case 3: return `of ${the}${word}`;
+        case 4: return `to / for ${the}${word}`;
+        default: return `by / with / from ${the}${word}`;
+      }
+    }
+
+    function englishAccepts(n, num, c) {
+      const out = new Set();
+      glossesOf(n).forEach(g => {
+        const word = (num === "pl" && n.num !== "pl") ? pluralise(g) : g;
+        const arts = n.proper ? [""] : (num === "pl" || n.num === "sg" && ["water", "anger", "money", "food", "gold", "help", "sky", "wine", "sleep", "courage", "honesty", "faith"].includes(g))
+          ? ["the ", ""] : ["the ", "a ", "an ", ""];
+        arts.forEach(a => {
+          const np = `${a}${word}`;
+          if (c === 0 || c === 2) out.add(np);
+          if (c === 1) { out.add(`o ${word}`); out.add(word); }
+          if (c === 3) {
+            out.add(`of ${np}`);
+            if (a !== "a " && a !== "an ") out.add(`${a}${word.endsWith("s") ? word + "'" : word + "'s"}`);
+          }
+          if (c === 4) { out.add(`to ${np}`); out.add(`for ${np}`); }
+          if (c === 5) { out.add(`by ${np}`); out.add(`with ${np}`); out.add(`from ${np}`); }
+        });
+      });
+      return new Set([...out].map(normEnglish));
+    }
+
+    function normEnglish(s) {
+      return s.toLowerCase().replace(/[’`]/g, "'").replace(/\(.*?\)/g, " ")
+        .replace(/[^a-z' /]/g, " ").replace(/\s*\/\s*/g, " / ").replace(/\s+/g, " ").trim()
+        .replace(/^o /, "o ");
+    }
+    function normLatin(s) {
+      return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+    }
+
+    // Every case/number a Latin form could be, for this noun
+    function readingsOf(n, full) {
+      const list = [];
+      ["sg", "pl"].forEach(num => {
+        if (!hasNumber(n, num)) return;
+        for (let c = 0; c < 6; c++) {
+          const f = nounForm(n, num, c);
+          if (normLatin(f.full) === normLatin(full) || f.alts.some(a => normLatin(a) === normLatin(full))) list.push({ num, c });
+        }
+      });
+      return list;
+    }
+
+    const caseLabel = (num, c) => `${CASES[c]} ${num === "pl" ? "plural" : "singular"}`;
+    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const dictEntry = n => `${n.nom}, ${n.gen} (${n.gender === "mf" ? "m./f." : n.gender + "."})${n.num === "pl" ? " pl." : ""}`;
+
+    // ================= STATE & FILTERS =================
+    let state = {
+      mode: "sorter",
+      levelFilter: "3",
+      newOnly: false,
+      selectedDecls: ["1", "2", "3", "5"],
+      cases: [0, 1, 2, 3, 4, 5],
+      number: "both",
+      sortBy: "decl",
+      sorterScore: 0, sorterStreak: 0, sorterDeck: [], selectedSorterCardId: null,
+      builderScore: 0, builderStreak: 0, currentChallenge: null,
+      slots: { stem: null, ending: null }, solved: false, hintLevel: 0
+    };
+
+    function levelMatches(n) {
+      const lvl = Number(state.levelFilter);
+      return state.newOnly ? n.level === lvl : n.level <= lvl;
+    }
+    function getFilteredNouns() {
+      return NOUNS_DB.filter(n => levelMatches(n) && state.selectedDecls.includes(String(n.decl)));
+    }
+
+    function refreshAll() {
+      renderFilterBar();
+      renderSorterBuckets();
+      dealSorterDeck();
+      nextBuilderChallenge();
+      if (state.mode === "quiz") newQuizRound();
+    }
+
+    function setLevelFilter(lvl) {
+      state.levelFilter = lvl;
+      ["1", "2", "3"].forEach(k => document.getElementById(`lvl-${k}`).classList.toggle("is-active", k === lvl));
+      refreshAll();
+    }
+    function setNewOnly(on) { state.newOnly = on; refreshAll(); }
+
+    function toggleDeclFilter(k) {
+      const i = state.selectedDecls.indexOf(k);
+      if (i > -1) {
+        if (state.selectedDecls.length === 1) { showSorterFeedback("Keep at least one declension selected.", "warn"); return; }
+        state.selectedDecls.splice(i, 1);
+      } else state.selectedDecls.push(k);
+      refreshAll();
+    }
+    function selectAllDecls() { state.selectedDecls = ["1", "2", "3", "5"]; refreshAll(); }
+
+    function toggleCase(c) {
+      const i = state.cases.indexOf(c);
+      if (i > -1) {
+        if (state.cases.length === 1) return;
+        state.cases.splice(i, 1);
+      } else state.cases.push(c);
+      renderCaseFilters();
+      nextBuilderChallenge();
+      if (state.mode === "quiz") newQuizRound();
+    }
+    function setNumber(v) {
+      state.number = v;
+      renderCaseFilters();
+      nextBuilderChallenge();
+      if (state.mode === "quiz") newQuizRound();
+    }
+    function renderCaseFilters() {
+      document.querySelectorAll("[data-case]").forEach(b => b.classList.toggle("is-active", state.cases.includes(Number(b.dataset.case))));
+      document.querySelectorAll("[data-number]").forEach(b => b.classList.toggle("is-active", b.dataset.number === state.number));
+    }
+
+    function renderFilterBar() {
+      ["1", "2", "3", "5"].forEach(k => {
+        const count = NOUNS_DB.filter(n => String(n.decl) === k && levelMatches(n)).length;
+        document.getElementById(`count-pill-${k}`).textContent = count;
+        const pill = document.getElementById(`filter-pill-${k}`);
+        const on = state.selectedDecls.includes(k);
+        pill.classList.toggle("is-active", on);
+        pill.setAttribute("aria-pressed", on);
+        pill.disabled = count === 0;
+        pill.style.opacity = count === 0 ? ".4" : "";
+      });
+      document.getElementById("sorter-pool-size").textContent = `${getFilteredNouns().length} nouns`;
+    }
+
+    function switchMode(mode) {
+      state.mode = mode;
+      ["sorter", "builder", "quiz"].forEach(m => {
+        document.getElementById(`view-${m}`).classList.toggle("hidden", mode !== m);
+        document.getElementById(`tab-${m}`).classList.toggle("is-active", mode === m);
+      });
+      document.getElementById("case-filters").classList.toggle("hidden", mode === "sorter");
+      if (mode === "builder" && !state.currentChallenge) nextBuilderChallenge();
+      if (mode === "quiz" && !quiz.q && quiz.asked === 0) newQuizRound();
+    }
+
+    function toggleModal(id) {
+      const m = document.getElementById(id);
+      m.classList.toggle("hidden");
+      if (id === "list-modal" && !m.classList.contains("hidden")) renderNounDirectory();
+    }
+
+    function renderNounDirectory() {
+      const q = (document.getElementById("list-search").value || "").toLowerCase().trim();
+      let html = "";
+      [1, 2, 3, 5].forEach(d => {
+        const list = NOUNS_DB.filter(n => n.decl === d && (!q || n.nom.toLowerCase().includes(q) || n.gen.toLowerCase().includes(q) || n.meaning.toLowerCase().includes(q)));
+        if (!list.length) return;
+        const meta = DECL_META[d];
+        html += `
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="font-extrabold text-base flex items-center gap-2"><span style="width:10px;height:10px;border-radius:50%;background:${meta.color};display:inline-block"></span>${meta.name}</h4>
+              <span class="text-xs muted font-semibold">${list.length} nouns</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+              ${list.map(n => `
+                <div class="p-3 rounded-xl bg-stone-50 border border-stone-200">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="mono font-bold text-[13px]">${n.nom}, ${n.gen}</span>
+                    <span class="lvtag l${n.level}">L${n.level}</span>
+                  </div>
+                  <div class="text-[11px] muted mt-0.5">${n.gender === "mf" ? "m./f." : n.gender + "."}${n.num === "pl" ? " plural" : ""}</div>
+                  <div class="mt-1 font-medium">${n.meaning}</div>
+                </div>`).join("")}
+            </div>
+          </div>`;
+      });
+      document.getElementById("list-body").innerHTML = html || `<p class="text-center muted py-8">No matching nouns.</p>`;
+    }
+
+    // ================= SORT =================
+    function setSortBy(v) {
+      state.sortBy = v;
+      document.querySelectorAll("[data-sortby]").forEach(b => b.classList.toggle("is-active", b.dataset.sortby === v));
+      document.getElementById("sorter-title").textContent = v === "decl" ? "Sort by declension" : "Sort by gender";
+      renderSorterBuckets();
+      dealSorterDeck();
+    }
+
+    function bucketKeys() {
+      return state.sortBy === "decl" ? ["1", "2", "3", "5"].filter(k => state.selectedDecls.includes(k)) : ["m", "f", "n"];
+    }
+    function bucketMeta(k) { return state.sortBy === "decl" ? DECL_META[k] : GENDER_META[k]; }
+    function cardFits(card, k) {
+      if (state.sortBy === "decl") return String(card.decl) === k;
+      return card.gender === k || (card.gender === "mf" && (k === "m" || k === "f"));
+    }
+
+    function renderSorterBuckets() {
+      document.getElementById("sorter-buckets-grid").innerHTML = bucketKeys().map(k => {
+        const meta = bucketMeta(k);
+        return `
+          <div data-bucket="${k}" style="--c:${meta.color}"
+               ondragover="handleBucketDragOver(event)" ondragleave="handleBucketDragLeave(event)"
+               ondrop="handleBucketDrop(event, '${k}')" onclick="handleBucketClick('${k}')"
+               tabindex="0" role="button" aria-label="${meta.name}"
+               onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleBucketClick('${k}'); }"
+               class="bucket drop-zone">
+            <div class="bucket-head"><span class="bar"></span><div><b>${meta.name}</b><br><span>${state.sortBy === "decl" ? meta.desc : "Gender: " + meta.desc}</span></div></div>
+            <div id="bucket-items-${k}" class="bucket-items"></div>
+          </div>`;
+      }).join("");
+    }
+
+    function dealSorterDeck() {
+      const pool = shuffle(getFilteredNouns());
+      state.sorterDeck = pool.slice(0, Math.min(8, pool.length)).map(n => ({ ...n, sorted: false }));
+      state.selectedSorterCardId = null;
+      document.getElementById("sorter-feedback").classList.add("hidden");
+      renderSorterCards();
+    }
+
+    function renderSorterCards() {
+      const container = document.getElementById("sorter-cards-container");
+      const remaining = state.sorterDeck.filter(c => !c.sorted);
+      document.getElementById("remaining-count").textContent = remaining.length;
+      if (!remaining.length) {
+        container.innerHTML = `
+          <div class="col-span-full flex flex-col items-center justify-center py-6 text-center animate-pop">
+            <div class="text-3xl mb-1">&#127881;</div>
+            <div class="font-extrabold text-lg">Optime! Hand complete.</div>
+            <p class="text-sm muted mb-3">Every noun in this hand is in the right box.</p>
+            <button type="button" onclick="dealSorterDeck()" class="btn btn-primary">Deal the next 8 &rarr;</button>
+          </div>`;
+        return;
+      }
+      container.innerHTML = remaining.map(card => {
+        const sel = state.selectedSorterCardId === card.id;
+        // In gender mode the gender is the answer, so hide it on the card
+        const sub = state.sortBy === "decl" ? `${card.nom}, ${card.gen}` : `${card.nom}, ${card.gen}`;
+        return `
+          <div id="card-${card.id}" draggable="true" data-id="${card.id}"
+               tabindex="0" role="button" aria-pressed="${sel}" aria-label="${card.nom}: ${card.meaning}"
+               onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectSorterCard('${card.id}', true); }"
+               ondragstart="handleCardDragStart(event, '${card.id}')" ondragend="handleCardDragEnd(event)"
+               onclick="selectSorterCard('${card.id}')"
+               class="verb-card${sel ? " is-selected" : ""}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="mono font-extrabold text-[17px]">${card.nom}</span>
+              <span class="lv l${card.level}">L${card.level}</span>
+            </div>
+            <div class="mono text-xs muted mt-0.5">${sub}${card.num === "pl" ? " (pl.)" : ""}</div>
+            <div class="text-[13px] mt-2" style="color:#3a3a3c">${card.meaning}</div>
+          </div>`;
+      }).join("");
+    }
+
+    function selectSorterCard(id, fromKeyboard) {
+      state.selectedSorterCardId = state.selectedSorterCardId === id ? null : id;
+      renderSorterCards();
+      if (fromKeyboard) { const el = document.getElementById(`card-${id}`); if (el) el.focus(); }
+    }
+    function handleCardDragStart(e, id) { e.dataTransfer.setData("text/plain", id); e.currentTarget.classList.add("dragging"); state.selectedSorterCardId = id; }
+    function handleCardDragEnd(e) { e.currentTarget.classList.remove("dragging"); }
+    function handleBucketDragOver(e) { e.preventDefault(); e.currentTarget.classList.add("drag-over"); }
+    function handleBucketDragLeave(e) { e.currentTarget.classList.remove("drag-over"); }
+    function handleBucketDrop(e, k) {
+      e.preventDefault(); e.currentTarget.classList.remove("drag-over");
+      const id = e.dataTransfer.getData("text/plain") || state.selectedSorterCardId;
+      if (id) evaluateSorterPlacement(id, k);
+    }
+    function handleBucketClick(k) {
+      if (state.selectedSorterCardId) evaluateSorterPlacement(state.selectedSorterCardId, k);
+      else if (state.sorterDeck.some(c => !c.sorted)) showSorterFeedback("Pick a noun card first, then choose its box.", "warn");
+    }
+
+    function evaluateSorterPlacement(id, k) {
+      const card = state.sorterDeck.find(c => c.id === id && !c.sorted);
+      if (!card) return;
+      if (cardFits(card, k)) {
+        card.sorted = true;
+        state.selectedSorterCardId = null;
+        state.sorterScore++; state.sorterStreak++;
+        document.getElementById("sorter-score").textContent = state.sorterScore;
+        document.getElementById("sorter-streak").textContent = `${state.sorterStreak} 🔥`;
+        const list = document.getElementById(`bucket-items-${k}`);
+        if (list) { const chip = document.createElement("span"); chip.className = "bucket-chip animate-pop"; chip.textContent = card.nom; list.appendChild(chip); }
+        const why = state.sortBy === "decl"
+          ? `its genitive is ${card.gen}, so it belongs to the ${DECL_META[card.decl].name}.`
+          : `it is ${card.gender === "mf" ? "masculine or feminine" : GENDER_META[card.gender].name.toLowerCase()}.`;
+        showSorterFeedback(`Correct! ${card.nom} (${card.meaning}): ${why}`, "success");
+        renderSorterCards();
+      } else {
+        state.sorterStreak = 0;
+        document.getElementById("sorter-streak").textContent = "0 🔥";
+        const el = document.getElementById(`card-${card.id}`);
+        if (el) { el.classList.remove("animate-shake"); void el.offsetWidth; el.classList.add("animate-shake"); }
+        showSorterFeedback(state.sortBy === "decl"
+          ? `Not quite. Look at the genitive of ${card.nom}: ${card.gen}. Which ending is that?`
+          : `Not quite. Think about what ${card.nom} means (${card.meaning}) and how its genitive (${card.gen}) behaves.`, "error");
+      }
+    }
+
+    function showSorterFeedback(msg, type) {
+      const el = document.getElementById("sorter-feedback");
+      el.className = `feedback is-${type}`;
+      el.textContent = msg;
+    }
+
+    // ================= BUILD =================
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const shuffle = arr => arr.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+
+    // A random (noun, number, case) allowed by the filters
+    function randomTarget(pool) {
+      for (let tries = 0; tries < 80; tries++) {
+        const n = pick(pool);
+        const nums = (state.number === "both" ? ["sg", "pl"] : [state.number]).filter(x => hasNumber(n, x));
+        if (!nums.length) continue;
+        return { n, num: pick(nums), c: pick(state.cases) };
+      }
+      const n = pick(pool);
+      return { n, num: n.num || "sg", c: pick(state.cases) };
+    }
+
+    function builderPool() {
+      const p = getFilteredNouns();
+      return p.length ? p : NOUNS_DB;
+    }
+
+    function nextBuilderChallenge() {
+      const pool = builderPool();
+      const prev = state.currentChallenge;
+      let t, tries = 0;
+      do { t = randomTarget(pool); tries++; } while (prev && pool.length > 1 && t.n.id === prev.n.id && tries < 20);
+      const target = nounForm(t.n, t.num, t.c);
+      state.currentChallenge = { ...t, target };
+      state.slots = { stem: null, ending: null };
+      state.solved = false;
+      state.hintLevel = 0;
+      setCheckButton(false);
+      const n = t.n;
+      document.getElementById("builder-case-badge").textContent = cap(caseLabel(t.num, t.c));
+      document.getElementById("builder-decl-badge").textContent = DECL_META[n.decl].name;
+      document.getElementById("builder-level-badge").textContent = `Level ${n.level}`;
+      document.getElementById("builder-english-prompt").textContent = englishFor(n, t.num, t.c);
+      document.getElementById("builder-dict-entry").textContent = dictEntry(n);
+      document.getElementById("builder-feedback").className = "feedback hidden mt-4";
+      renderBuilderTrays();
+      renderBuilderSlots();
+    }
+
+    const ALL_ENDINGS = ["Ø", "a", "ae", "am", "as", "arum", "abus", "us", "e", "um", "i", "o", "os", "orum", "is", "em", "es", "ibus", "ium", "ia", "ei", "erum", "ebus"];
+
+    function renderBuilderTrays() {
+      const { n, target } = state.currentChallenge;
+      const stem = stemOf(n);
+      const stems = new Set([target.stem, stem, n.nom]);
+      if (n.nom !== stem && n.nom.length > 3) stems.add(n.nom.slice(0, -1));
+      if (n.decl === 1 || n.decl === 2) stems.add(n.nom.replace(/(a|us|um|ae|i)$/, "") + (n.decl === 1 ? "i" : "a"));
+      const others = NOUNS_DB.filter(x => x.id !== n.id && x.decl === n.decl);
+      if (others.length) stems.add(stemOf(pick(others)));
+      const stemOptions = shuffle([...stems].filter(Boolean));
+      renderBlockGroup("tray-stem", stemOptions, "stem");
+      renderBlockGroup("tray-ending", ALL_ENDINGS, "ending");
+    }
+
+    function brickLabel(cat, v) { return v === "Ø" ? "Ø" : cat === "stem" ? `${v}-` : `-${v}`; }
+
+    function renderBlockGroup(id, items, cat) {
+      document.getElementById(id).innerHTML = items.map(v => `
+        <button type="button" draggable="true" data-cat="${cat}" data-val="${v}" aria-label="${cat} ${v === "Ø" ? "none" : v}"
+                ondragstart="handleBlockDragStart(event, '${cat}', '${v}')"
+                onclick="placeBlockInSlot('${cat}', '${v}', event)"
+                class="brick brick-sm brick-${cat}">${brickLabel(cat, v)}</button>`).join("");
+    }
+
+    function handleBlockDragStart(e, cat, v) { e.dataTransfer.setData("application/json", JSON.stringify({ category: cat, value: v })); }
+    function handleSlotDragOver(e) { e.preventDefault(); e.currentTarget.classList.add("drag-over"); }
+    function handleSlotDragLeave(e) { e.currentTarget.classList.remove("drag-over"); }
+    function handleSlotDrop(e, slot) {
+      e.preventDefault(); e.currentTarget.classList.remove("drag-over");
+      try {
+        const p = JSON.parse(e.dataTransfer.getData("application/json"));
+        if (p.category === slot) placeBlockInSlot(slot, p.value);
+        else showBuilderFeedback(`That is ${p.category === "stem" ? "a stem" : "an ending"} brick. Drop it in the ${p.category} slot.`, "warn");
+      } catch (err) {}
+    }
+    function placeBlockInSlot(slot, v, evt) {
+      state.slots[slot] = v;
+      renderBuilderSlots();
+      if (evt && evt.detail > 0 && evt.currentTarget && evt.currentTarget.blur) evt.currentTarget.blur();
+    }
+    function handleSlotClick(slot) { if (state.slots[slot] !== null) { state.slots[slot] = null; renderBuilderSlots(); } }
+    function clearBuilderSlots() { state.slots = { stem: null, ending: null }; document.getElementById("builder-feedback").classList.add("hidden"); renderBuilderSlots(); }
+    function clearSlotMarks() { ["stem", "ending"].forEach(s => document.getElementById(`slot-${s}`).classList.remove("slot-right", "slot-wrong")); }
+
+    function setCheckButton(solved) {
+      const b = document.getElementById("builder-check-btn");
+      b.innerHTML = solved ? "Next noun &rarr;" : "Check &#10003;";
+      b.classList.toggle("is-solved", solved);
+    }
+
+    function renderBuilderSlots() {
+      clearSlotMarks();
+      const empty = { stem: "Stem here", ending: "Ending here" };
+      ["stem", "ending"].forEach(cat => {
+        const v = state.slots[cat];
+        document.getElementById(`slot-${cat}`).classList.toggle("has-brick", !!v);
+        document.getElementById(`slot-${cat}-content`).innerHTML = v
+          ? `<div class="brick brick-lg brick-${cat} animate-pop">${brickLabel(cat, v)}</div><div class="slot-tip">tap to remove</div>`
+          : `<span class="slot-empty">${empty[cat]}</span>`;
+        document.querySelectorAll(`#tray-${cat} .brick`).forEach(b => b.classList.toggle("is-placed", b.dataset.val === v));
+      });
+      const { stem, ending } = state.slots;
+      const ph = `<span class="ph">_</span>`;
+      document.getElementById("builder-live-word").innerHTML =
+        (stem ? `<span style="color:var(--stem)">${stem}</span>` : ph) +
+        (ending ? `<span style="color:var(--ending-ink)">${ending === "Ø" ? "" : ending}</span>` : ph);
+    }
+
+    function showBuilderHint() {
+      if (state.solved) return;
+      const { n, num, c, target } = state.currentChallenge;
+      state.hintLevel = Math.min(state.hintLevel + 1, 3);
+      let h;
+      if (state.hintLevel === 1) {
+        h = target.ending === "Ø"
+          ? `Hint 1 of 3: In the ${DECL_META[n.decl].name}, the ${CASES[c]} singular of ${n.nom} has no separate ending. Open the Grammar panel to check.`
+          : `Hint 1 of 3: Find the stem. Take the genitive (${n.gen}) and knock off its ending.`;
+      } else if (state.hintLevel === 2) {
+        h = `Hint 2 of 3: The stem is '${target.stem}-'. Now find the ${caseLabel(num, c)} ending for the ${DECL_META[n.decl].name}${n.gender === "n" ? " (neuter)" : ""}.`;
+      } else {
+        h = `Hint 3 of 3: Stem '${target.stem}-' + ${target.ending === "Ø" ? "no ending (Ø)" : `'-${target.ending}'`}.`;
+      }
+      showBuilderFeedback(h, "warn");
+    }
+
+    function checkBuiltNoun() {
+      if (state.solved) { nextBuilderChallenge(); return; }
+      const { stem, ending } = state.slots;
+      if (!stem || !ending) { showBuilderFeedback("Fill both slots first (use 'Ø' if the form has no ending).", "warn"); return; }
+      const { n, num, c, target } = state.currentChallenge;
+      const built = stem + (ending === "Ø" ? "" : ending);
+      const ok = (stem === target.stem && ending === target.ending) || built === target.full || target.alts.includes(built);
+      if (ok) {
+        state.solved = true;
+        state.builderScore++;
+        state.builderStreak = state.hintLevel === 0 ? state.builderStreak + 1 : 0;
+        document.getElementById("builder-score").textContent = state.builderScore;
+        document.getElementById("builder-streak").textContent = `${state.builderStreak} 🔥`;
+        ["stem", "ending"].forEach(s => document.getElementById(`slot-${s}`).classList.add("slot-right"));
+        const note = state.hintLevel ? ` (${state.hintLevel} hint${state.hintLevel > 1 ? "s" : ""} used)` : "";
+        const alt = target.alts.length ? ` You may also see ${target.alts.join(" or ")}.` : "";
+        showBuilderFeedback(`Optime! ${target.full} is the ${caseLabel(num, c)} of ${n.nom}${note}.${alt} Press Enter or Next noun to carry on.`, "success");
+        setCheckButton(true);
+      } else {
+        state.builderStreak = 0;
+        document.getElementById("builder-streak").textContent = "0 🔥";
+        const wrong = [];
+        [["stem", stem === target.stem], ["ending", ending === target.ending]].forEach(([s, good]) => {
+          document.getElementById(`slot-${s}`).classList.add(good ? "slot-right" : "slot-wrong");
+          if (!good) wrong.push(s);
+        });
+        showBuilderFeedback(`You built "${built}", which isn't right yet. Look again at the ${wrong.join(" and the ")} (marked in red).`, "error");
+      }
+    }
+
+    function showBuilderFeedback(msg, type) {
+      const el = document.getElementById("builder-feedback");
+      el.className = `feedback mt-4 is-${type}`;
+      el.textContent = msg;
+    }
+
+    // ================= QUIZ =================
+    const QUIZ_LEN = 10;
+    const quiz = { dir: "all", type: "mixed", round: [], index: 0, q: null, answered: false, score: 0, asked: 0, streak: 0 };
+
+    function setQuizOption(key, val) {
+      quiz[key] = val;
+      document.querySelectorAll(`#view-quiz [data-group="${key}"] .seg-btn`).forEach(b => b.classList.toggle("is-active", b.dataset.val === val));
+      newQuizRound();
+    }
+
+    function makeQuizQuestion() {
+      const { n, num, c } = randomTarget(builderPool());
+      const form = nounForm(n, num, c);
+      const dir = quiz.dir === "all" ? pick(["la-en", "en-la", "parse"]) : quiz.dir;
+      const type = dir === "parse" ? "mcq" : quiz.type === "mixed" ? pick(["mcq", "typed"]) : quiz.type;
+      const q = { n, num, c, dir, type, form: form.full, alts: form.alts, english: englishFor(n, num, c), readings: readingsOf(n, form.full) };
+
+      if (type === "mcq") {
+        const isReading = (nm, cc) => q.readings.some(r => r.num === nm && r.c === cc);
+        const combos = [];
+        ["sg", "pl"].forEach(nm => { if (hasNumber(n, nm)) for (let i = 0; i < 6; i++) if (!isReading(nm, i)) combos.push({ num: nm, c: i }); });
+        let opts;
+        if (dir === "parse") {
+          q.correct = cap(caseLabel(num, c));
+          opts = shuffle(combos).map(x => cap(caseLabel(x.num, x.c)));
+        } else if (dir === "la-en") {
+          q.correct = q.english;
+          opts = shuffle(combos).map(x => englishFor(n, x.num, x.c));
+        } else {
+          q.correct = form.full;
+          const valid = new Set([form.full, ...form.alts].map(normLatin));
+          opts = shuffle(combos).map(x => nounForm(n, x.num, x.c).full).filter(f => !valid.has(normLatin(f)));
+          // Near misses: the right case with another noun's ending pattern
+          if (opts.length < 6) ["um", "i", "is", "es", "ae", "o"].forEach(e => opts.push(stemOf(n) + e));
+          opts = opts.filter(f => !valid.has(normLatin(f)) && !readingsOf(n, f).some(r => r.num === num && r.c === c));
+        }
+        const uniq = [...new Set(opts)].filter(o => o !== q.correct);
+        q.options = shuffle([q.correct, ...uniq.slice(0, 3)]);
+      }
+      return q;
+    }
+
+    function newQuizRound() {
+      quiz.round = []; quiz.index = 0; quiz.score = 0; quiz.asked = 0;
+      updateQuizStats();
+      showQuizQuestion();
+    }
+    function updateQuizStats() {
+      document.getElementById("quiz-score").textContent = `${quiz.score} / ${quiz.asked}`;
+      document.getElementById("quiz-streak").textContent = `${quiz.streak} 🔥`;
+    }
+
+    function showQuizQuestion() {
+      const q = makeQuizQuestion();
+      quiz.q = q; quiz.answered = false;
+      const n = q.n;
+      const dirLabel = { "la-en": "Latin &rarr; English", "en-la": "English &rarr; Latin", parse: "Case &amp; number" }[q.dir];
+      let ask;
+      if (q.dir === "la-en") {
+        ask = `<div class="label mt-5">Translate into English</div>
+               <div class="mono" style="font-size:clamp(30px,6vw,44px);font-weight:800;margin-top:4px">${q.form}</div>
+               <p class="text-sm muted mt-1">from <span class="mono" style="color:var(--ink)">${dictEntry(n)}</span></p>`;
+      } else if (q.dir === "en-la") {
+        ask = `<div class="label mt-5">Translate into Latin</div>
+               <div class="prompt" style="margin-top:6px">"${q.english}"</div>
+               <p class="text-sm muted mt-2">Noun: <span class="mono" style="color:var(--ink)">${dictEntry(n)}</span></p>`;
+      } else {
+        ask = `<div class="label mt-5">What case and number is this?</div>
+               <div class="mono" style="font-size:clamp(30px,6vw,44px);font-weight:800;margin-top:4px">${q.form}</div>
+               <p class="text-sm muted mt-1">from <span class="mono" style="color:var(--ink)">${dictEntry(n)}</span>${q.readings.length > 1 ? " &middot; it could be more than one: pick the one listed" : ""}</p>`;
+      }
+      const answer = q.type === "mcq"
+        ? `<div class="option-grid mt-5">${q.options.map((o, i) => `
+            <button type="button" class="option${q.dir === "en-la" ? " mono" : ""}" onclick="answerQuizOption(${i})">
+              <span class="key">${i + 1}</span><span>${o}</span>
+            </button>`).join("")}</div>`
+        : `<form class="mt-5 flex flex-wrap gap-2" onsubmit="event.preventDefault(); answerQuizTyped();">
+             <input id="quiz-input" class="answer-input${q.dir === "en-la" ? " mono" : ""}" autocomplete="off" autocapitalize="off" spellcheck="false"
+                    placeholder="${q.dir === "la-en" ? "e.g. of the girls" : "type the Latin"}" />
+             <button type="submit" class="btn btn-primary">Check &#10003;</button>
+           </form>`;
+      document.getElementById("quiz-card").innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip chip-red">${dirLabel}</span>
+          <span class="chip chip-blue">${DECL_META[n.decl].name}</span>
+          <span class="chip">${q.type === "mcq" ? "Multiple choice" : "Type it"}</span>
+          <span class="chip" style="margin-left:auto">Question ${quiz.index + 1} of ${QUIZ_LEN}</span>
+        </div>` + ask + answer + `
+        <div id="quiz-feedback" class="feedback hidden mt-4" aria-live="polite"></div>
+        <div id="quiz-next" class="hidden mt-4 flex justify-end">
+          <button type="button" class="btn btn-primary is-solved" onclick="nextQuizQuestion()">${quiz.index + 1 === QUIZ_LEN ? "See results" : "Next question"} &rarr;</button>
+        </div>`;
+      const input = document.getElementById("quiz-input");
+      if (input && state.mode === "quiz" && window.matchMedia("(pointer: fine)").matches) input.focus();
+    }
+
+    function finishQuizAnswer(correct, given) {
+      const q = quiz.q;
+      quiz.answered = true; quiz.asked++;
+      if (correct) { quiz.score++; quiz.streak++; } else quiz.streak = 0;
+      quiz.round.push({ q, correct, given });
+      updateQuizStats();
+      const others = q.readings.filter(r => !(r.num === q.num && r.c === q.c));
+      const also = others.length && q.dir !== "en-la"
+        ? ` ${q.form} can also be ${others.map(r => caseLabel(r.num, r.c)).join(", ")}.` : "";
+      const altNote = q.alts.length ? ` (also written ${q.alts.join(" or ")})` : "";
+      const fb = document.getElementById("quiz-feedback");
+      fb.className = `feedback mt-4 ${correct ? "is-success" : "is-error"}`;
+      fb.innerHTML = (correct ? "<b>Optime!</b> " : "<b>Not quite.</b> ") +
+        `<span class="mono font-bold">${q.form}</span>${altNote} is the ${caseLabel(q.num, q.c)}: "${q.english}".${also}`;
+      document.getElementById("quiz-next").classList.remove("hidden");
+      const input = document.getElementById("quiz-input");
+      if (input) input.disabled = true;
+      document.querySelector("#quiz-next button").focus({ preventScroll: true });
+    }
+
+    function answerQuizOption(i) {
+      if (quiz.answered) return;
+      const q = quiz.q, chosen = q.options[i];
+      document.querySelectorAll("#quiz-card .option").forEach((b, k) => {
+        b.disabled = true;
+        if (q.options[k] === q.correct) b.classList.add("is-right");
+        else if (k === i) b.classList.add("is-wrong");
+      });
+      finishQuizAnswer(chosen === q.correct, chosen);
+    }
+
+    function answerQuizTyped() {
+      if (quiz.answered) return;
+      const q = quiz.q;
+      const input = document.getElementById("quiz-input");
+      const raw = input.value.trim();
+      if (!raw) { input.focus(); return; }
+      let correct;
+      if (q.dir === "en-la") {
+        correct = [q.form, ...q.alts].map(normLatin).includes(normLatin(raw));
+      } else {
+        const ok = new Set();
+        q.readings.forEach(r => englishAccepts(q.n, r.num, r.c).forEach(a => ok.add(a)));
+        correct = ok.has(normEnglish(raw));
+      }
+      input.classList.add(correct ? "is-right" : "is-wrong");
+      finishQuizAnswer(correct, raw);
+    }
+
+    function nextQuizQuestion() {
+      if (!quiz.answered) return;
+      quiz.index++;
+      if (quiz.index >= QUIZ_LEN) showQuizResults(); else showQuizQuestion();
+    }
+
+    function showQuizResults() {
+      quiz.q = null; quiz.answered = false;
+      const pct = Math.round(quiz.score / QUIZ_LEN * 100);
+      const msg = pct === 100 ? "Perfect round. Optime!" : pct >= 80 ? "Excellent work." : pct >= 50 ? "Good effort. Have another go." : "Keep practising. Try the Build mode to see how stems and endings fit together.";
+      const missed = quiz.round.filter(r => !r.correct);
+      document.getElementById("quiz-card").innerHTML = `
+        <div class="text-center py-4 animate-pop">
+          <div class="label">Round complete</div>
+          <div style="font-size:56px;font-weight:800;letter-spacing:-0.03em">${quiz.score} / ${QUIZ_LEN}</div>
+          <p class="muted">${msg}</p>
+        </div>
+        ${missed.length ? `<div class="mt-2"><div class="label mb-2">To look at again</div><div class="space-y-2">
+          ${missed.map(r => `<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 p-3 rounded-xl" style="background:#f5f5f7">
+              <span class="mono font-bold">${r.q.form}</span><span>${caseLabel(r.q.num, r.q.c)}: "${r.q.english}"</span>
+              <span class="text-xs muted">you said: ${String(r.given).replace(/</g, "&lt;")}</span></div>`).join("")}
+        </div></div>` : ""}
+        <div class="mt-5 flex justify-center"><button type="button" class="btn btn-primary" id="quiz-again" onclick="newQuizRound()">Go again &rarr;</button></div>`;
+      document.getElementById("quiz-again").focus({ preventScroll: true });
+    }
+
+    // ================= TOUCH DRAG =================
+    // Mouse uses the browser's own drag and drop. On touch screens, bricks lift as soon as
+    // the finger moves; noun cards lift after a short hold, so a swipe still scrolls.
+    const touchDrag = { item: null, suppressClickUntil: 0 };
+
+    function touchActivate(t) {
+      const d = touchDrag.item;
+      if (!d || d.active) return;
+      d.active = true;
+      d.src.classList.remove("is-lifting");
+      d.src.classList.add("dragging");
+      const r = d.src.getBoundingClientRect();
+      d.offX = t.clientX - r.left; d.offY = t.clientY - r.top;
+      const g = d.src.cloneNode(true);
+      g.removeAttribute("id");
+      g.classList.remove("dragging", "is-placed", "is-selected");
+      g.classList.add("touch-ghost");
+      Object.assign(g.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px" });
+      document.body.appendChild(g);
+      d.ghost = g;
+      if (d.kind === "card") { state.selectedSorterCardId = d.id; if (navigator.vibrate) navigator.vibrate(12); }
+    }
+    function touchCleanup() {
+      const d = touchDrag.item;
+      if (!d) return;
+      clearTimeout(d.timer);
+      if (d.ghost) d.ghost.remove();
+      d.src.classList.remove("dragging", "is-lifting");
+      d.src.setAttribute("draggable", "true");
+      if (d.over) d.over.classList.remove("drag-over");
+      touchDrag.item = null;
+    }
+    document.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) { touchCleanup(); return; }
+      const src = e.target.closest(".verb-card, .brick-sm");
+      if (!src) return;
+      const t = e.touches[0];
+      const kind = src.classList.contains("verb-card") ? "card" : "brick";
+      src.setAttribute("draggable", "false");
+      touchDrag.item = { src, kind, active: false, over: null, ghost: null, startX: t.clientX, startY: t.clientY,
+        id: src.dataset.id, cat: src.dataset.cat, val: src.dataset.val };
+      if (kind === "card") touchDrag.item.timer = setTimeout(() => {
+        const d = touchDrag.item; if (d && !d.active) { d.src.classList.add("is-lifting"); d.ready = true; }
+      }, 220);
+    }, { passive: true });
+    document.addEventListener("touchmove", e => {
+      const d = touchDrag.item;
+      if (!d) return;
+      const t = e.touches[0];
+      const dist = Math.hypot(t.clientX - d.startX, t.clientY - d.startY);
+      if (!d.active) {
+        if (d.kind === "brick" && dist > 6) touchActivate(t);
+        else if (d.kind === "card" && d.ready && dist > 4) touchActivate(t);
+        else if (d.kind === "card" && !d.ready && dist > 10) { touchCleanup(); return; }
+        else return;
+      }
+      e.preventDefault();
+      d.ghost.style.left = (t.clientX - d.offX) + "px";
+      d.ghost.style.top = (t.clientY - d.offY) + "px";
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const over = el ? el.closest(d.kind === "card" ? ".bucket" : ".slot") : null;
+      if (over !== d.over) { if (d.over) d.over.classList.remove("drag-over"); if (over) over.classList.add("drag-over"); d.over = over; }
+    }, { passive: false });
+    document.addEventListener("touchend", e => {
+      const d = touchDrag.item;
+      if (!d) return;
+      if (!d.active) { touchCleanup(); return; }
+      e.preventDefault();
+      touchDrag.suppressClickUntil = Date.now() + 400;
+      const { over, kind, id, cat, val } = d;
+      touchCleanup();
+      if (over && kind === "card") evaluateSorterPlacement(id, over.dataset.bucket);
+      else if (over && kind === "brick") {
+        if (over.dataset.slot === cat) placeBlockInSlot(cat, val);
+        else showBuilderFeedback(`That is ${cat === "stem" ? "a stem" : "an ending"} brick. Drop it in the ${cat} slot.`, "warn");
+      } else if (kind === "card") renderSorterCards();
+    }, { passive: false });
+    document.addEventListener("touchcancel", touchCleanup);
+    document.addEventListener("click", e => {
+      if (Date.now() < touchDrag.suppressClickUntil) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
+    // ================= KEYBOARD =================
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { ["list-modal", "grammar-modal"].forEach(id => document.getElementById(id).classList.add("hidden")); return; }
+      const modalOpen = ["list-modal", "grammar-modal"].some(id => !document.getElementById(id).classList.contains("hidden"));
+      if (modalOpen) return;
+      if (state.mode === "quiz") {
+        const typing = document.activeElement && document.activeElement.tagName === "INPUT";
+        if (!quiz.answered && quiz.q && quiz.q.type === "mcq" && !typing && /^[1-4]$/.test(e.key)) {
+          const i = Number(e.key) - 1;
+          if (i < quiz.q.options.length) answerQuizOption(i);
+        }
+        return;
+      }
+      if (e.key !== "Enter" || state.mode !== "builder") return;
+      const el = document.activeElement;
+      if (el && el !== document.body && /^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(el.tagName)) return;
+      e.preventDefault();
+      checkBuiltNoun();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const byLevel = [1, 2, 3].map(l => NOUNS_DB.filter(n => n.level === l).length);
+      document.getElementById("header-count").textContent = NOUNS_DB.length;
+      document.getElementById("list-sub").textContent =
+        `All ${NOUNS_DB.length} prescribed nouns: ${byLevel[0]} at Level 1, ${byLevel[1]} more at Level 2 and ${byLevel[2]} more at Level 3`;
+      renderCaseFilters();
+      renderFilterBar();
+      renderSorterBuckets();
+      dealSorterDeck();
+      nextBuilderChallenge();
+    });
+  </script>
+</body>
+</html>

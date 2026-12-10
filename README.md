@@ -1,0 +1,27 @@
+# Noun Trainer
+
+A Latin noun trainer for CE Latin Levels 1 to 3, the partner to [Verb Builder](https://je2950.github.io/verbbuilder/). It covers all 116 nouns on the ISEB prescribed vocabulary lists (Classics syllabus V7.1, Appendix I), each at the level where the syllabus prescribes it: 1st and 2nd declension from Level 1, 3rd declension from Level 2 and 5th declension at Level 3.
+
+Live at https://je2950.github.io/nountrainer/
+
+## Modes
+
+- **Sort**: drag each noun into its declension box, or switch to sorting by gender.
+- **Build**: snap a stem brick (from the genitive) and a case ending brick together to make the form asked for. Ø stands for no ending, as in nominative *rex*. Hints come in three steps, and wrong bricks are marked in red.
+- **Quiz**: rounds of 10 questions: Latin to English, English to Latin, and naming the case and number. Multiple choice and typed answers. Forms that could be more than one case (*puellae*, *rebus*) accept every correct reading.
+
+All three modes share the level and declension filters. Levels are cumulative (Level 2 includes Level 1); tick "New at this level only" to practise just the nouns added at that level. Build and Quiz also filter by case and number.
+
+Touch screens can drag too: bricks lift as soon as you move them, and noun cards lift after a short press and hold.
+
+Nouns left out on purpose: *nemo* and *nihil* (they don't decline like ordinary nouns) and *coniunx* (in Prep School Latin but not prescribed). 4th declension nouns are Scholarship only.
+
+## Editing
+
+The nouns are the `NOUNS_DB` array in `index.html`. Each line gives the nominative, genitive, declension, gender, level and meanings, plus flags for singular-only or plural-only nouns and 3rd declension i-stems.
+
+After adding Tailwind classes, rebuild the CSS:
+
+```
+npx tailwindcss@3 -i in.css -o tailwind.css --minify
+```
