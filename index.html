@@ -71,6 +71,7 @@
     .seg-btn:hover { color: var(--ink); }
     .seg-btn.is-active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
     .seg-sm .seg-btn { font-size: 13px; padding: 5px 12px; }
+    @media (max-width: 440px) { .topbar .seg-btn { font-size: 13px; padding: 7px 10px; } .topbar-inner { gap: 10px; } }
     .seg-red .seg-btn.is-active { background: var(--red); color: #fff; }
 
     /* ---------- Buttons ---------- */
@@ -297,6 +298,7 @@
         <button type="button" id="tab-builder" role="tab" onclick="switchMode('builder')" class="seg-btn">Build</button>
         <button type="button" id="tab-quiz" role="tab" onclick="switchMode('quiz')" class="seg-btn">Quiz</button>
         <button type="button" id="tab-gym" role="tab" onclick="switchMode('gym')" class="seg-btn">Gym</button>
+        <button type="button" id="tab-ws" role="tab" onclick="switchMode('ws')" class="seg-btn">Worksheets</button>
       </div>
       <div class="top-actions">
         <button type="button" onclick="toggleModal('list-modal')" class="btn btn-ghost">Noun list <span id="header-count" class="muted"></span></button>
@@ -486,6 +488,8 @@
     </section>
     <!-- ===================== GYM ===================== -->
     <section id="view-gym" class="hidden"><div id="gym-root"></div></section>
+    <!-- ===================== WORKSHEETS ===================== -->
+    <section id="view-ws" class="hidden"><div id="ws-root"></div></section>
   </main>
 
   <!-- ===================== NOUN LIST ===================== -->
@@ -570,6 +574,7 @@
   </div>
 
   <script src="gym.js"></script>
+  <script src="worksheet.js"></script>
   <script>
     // ================= DATA =================
     // Prescribed nouns from the ISEB CE Classics syllabus (V7.1, Appendix I), at the level each is prescribed.
@@ -990,7 +995,7 @@
 
     function switchMode(mode) {
       state.mode = mode;
-      ["sorter", "builder", "quiz", "gym"].forEach(m => {
+      ["sorter", "builder", "quiz", "gym", "ws"].forEach(m => {
         document.getElementById(`view-${m}`).classList.toggle("hidden", mode !== m);
         document.getElementById(`tab-${m}`).classList.toggle("is-active", mode === m);
       });
@@ -998,6 +1003,7 @@
       if (mode === "builder" && !state.currentChallenge) nextBuilderChallenge();
       if (mode === "quiz" && !quiz.q && quiz.asked === 0) newQuizRound();
       if (mode === "gym") Gym.show();
+      if (mode === "ws") Worksheet.show();
     }
 
     function toggleModal(id) {
@@ -1902,8 +1908,72 @@
         glovesImg: "gym/gloves.jpg", robotImg: "gym/robot.jpg", wallImg: "gym/wall.jpg" });
     }
 
+    // ================= WORKSHEETS =================
+    const WS_PAPER = {
+      robot: { printTitle: "Missing vowels", printDesc: "Put the vowels back into each form." },
+      boxing: { printable: false },
+      trapdoor: { printable: false },
+      climb: { printTitle: "Build the sentence", printDesc: "Circle the right subject, object and verb, then write the sentence." }
+    };
+    // Pick words for a sorting table so every column gets some
+    function wsSpread(items, colOf, cols, total) {
+      const per = Math.max(2, Math.ceil(total / cols.length));
+      return cols.flatMap(c => gShuffle(items.filter(x => colOf(x) === c)).slice(0, per));
+    }
+    const WS_EXTRA = [
+      { id: "ws-sort-decl", group: "Sorting", icon: "🗂️", title: "Sort into declensions", desc: "Write each noun in its declension column.", kind: "sort",
+        make() {
+          const cols = activeDecls();
+          const nouns = wsSpread(getFilteredNouns(), n => String(n.decl), cols, 16);
+          if (cols.length < 2 || nouns.length < 4) return { error: "Choose at least two declensions." };
+          return { type: "sort", rounds: [{ columns: cols.map(k => DECL_META[k].name), words: nouns.map(n => ({ word: `${n.nom}, ${n.gen}`, col: DECL_META[n.decl].name })) }] };
+        } },
+      { id: "ws-sort-gender", group: "Sorting", icon: "⚖️", title: "Sort by gender", desc: "Write each noun in the masculine, feminine or neuter column.", kind: "sort",
+        make() {
+          const pool = getFilteredNouns().filter(n => n.gender !== "mf");
+          const cols = ["m", "f", "n"].filter(g => pool.some(n => n.gender === g));
+          const nouns = wsSpread(pool, n => n.gender, cols, 15);
+          if (nouns.length < 4) return { error: "Not enough nouns." };
+          return { type: "sort", rounds: [{ columns: cols.map(g => GENDER_META[g].name), words: nouns.map(n => ({ word: `${n.nom}, ${n.gen}`, col: GENDER_META[n.gender].name })) }] };
+        } },
+      { id: "ws-english", group: "Translation", icon: "🇬🇧", title: "Translate into English", desc: "Write the English for each Latin noun form.", kind: "toEnglish",
+        make() {
+          return { type: "typed", rounds: gRounds(GYM_N, () => {
+            const x = gTarget(); if (!x) return null;
+            const reads = readingsOf(x.n, x.form.full);
+            return { key: x.form.full, printPrompt: `<span class="ws-lat" style="font-size:12.5pt">${x.form.full}</span>`, sub: dictEntry(x.n),
+              show: reads.map(r => englishFor(x.n, r.num, r.c)).join("; or ") };
+          }) };
+        } },
+      { id: "ws-parse", group: "Noun forms", icon: "🔍", title: "Name the case", desc: "Give the case and number of each form.", kind: "parse",
+        make() {
+          return { type: "typed", rounds: gRounds(GYM_N, () => {
+            const x = gTarget(); if (!x) return null;
+            return { key: x.form.full, printPrompt: `<span class="ws-lat" style="font-size:12.5pt">${x.form.full}</span>`, sub: dictEntry(x.n),
+              show: readingLabels(x.n, x.form.full).join(", or ") };
+          }) };
+        } },
+      { id: "ws-sentences", group: "Sentences", icon: "📝", title: "Translate the sentences", desc: "Translate short Latin sentences into English.", kind: "toEnglish",
+        make() {
+          return { type: "typed", rounds: gRounds(6, () => {
+            const s = makeSentence(); if (!s) return null;
+            return { key: s.key, printPrompt: `<span class="ws-lat" style="font-size:12.5pt">${s.words.join(" ")}</span>`, show: s.english };
+          }) };
+        } }
+    ];
+    function wsSummary() {
+      const cases = state.cases.length === 6 ? "all cases" : state.cases.slice().sort().map(c => CASE_SHORT[c]).join(", ");
+      const num = state.number === "both" ? "singular and plural" : state.number === "sg" ? "singular" : "plural";
+      return `CE Latin Level ${state.levelFilter}${state.newOnly ? " (new nouns only)" : ""} · ${activeDecls().map(k => DECL_META[k].short).join(", ")} declension · ${cases} · ${num}`;
+    }
+    function wsInit() {
+      const acts = GYM_ACTIVITIES.map(a => ({ ...a, ...(WS_PAPER[a.id] || {}) }));
+      Worksheet.init({ root: "ws-root", appName: "Noun Trainer", icon: "icon.png", activities: acts, extra: WS_EXTRA, summary: wsSummary });
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
       gymInit();
+      wsInit();
       const byLevel = [1, 2, 3].map(l => NOUNS_DB.filter(n => n.level === l).length);
       document.getElementById("header-count").textContent = NOUNS_DB.length;
       document.getElementById("list-sub").textContent =
