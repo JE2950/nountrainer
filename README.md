@@ -12,7 +12,7 @@ Live at https://je2950.github.io/nountrainer/
 - **Gym**: quick-fire activities modelled on Language Gym: Decline (type the form), Gapped tables (from memory or with a word bank), Pick the ending, Match up (meanings, and forms to every case they could be), One of three, Anagram, Beat the Robot and Boxing. Three sentence games combine nouns with prescribed verbs: Rock Climbing and Trapdoor (build *agricola puellam laudat* one word at a time, choosing the right case and verb form) and Break the Flow (put the word breaks back into a run-together sentence).
 - **Worksheets**: printable A4 worksheets from the same filters. Choose a random mix or tick the activities you want, set the number of questions, and print or save as PDF. An answer key prints on its own page. Paper-only activities: sorting into declensions or genders, translating forms or sentences into English, and naming the case.
 
-All the modes share the level and declension filters. Levels are cumulative (Level 2 includes Level 1); tick "New at this level only" to practise just the nouns added at that level. Build and Quiz also filter by case and number.
+All the modes share the level and declension filters. Untick "Include 2nd decl. neuters" to practise *servus*, *puer* and *ager* before meeting *bellum*. Levels are cumulative (Level 2 includes Level 1); tick "New at this level only" to practise just the nouns added at that level. Build and Quiz also filter by case and number.
 
 Touch screens can drag too: bricks lift as soon as you move them, and noun cards lift after a short press and hold.
 

@@ -327,6 +327,9 @@
       <button type="button" onclick="toggleDeclFilter('3')" id="filter-pill-3" class="pill is-active" style="--c:#1f8a4c"><span class="dot"></span>3rd <span id="count-pill-3" class="count"></span></button>
       <button type="button" onclick="toggleDeclFilter('5')" id="filter-pill-5" class="pill is-active" style="--c:#1f5fc4"><span class="dot"></span>5th <span id="count-pill-5" class="count"></span></button>
       <button type="button" onclick="selectAllDecls()" class="btn-link">Select all</button>
+      <label class="text-xs font-semibold muted flex items-center gap-1.5 cursor-pointer" title="Turn off to practise 2nd declension masculine nouns (servus, puer, ager) without neuters (bellum)">
+        <input type="checkbox" id="neuter2" checked onchange="setNeuter2(this.checked)" style="accent-color:var(--red)" /> Include 2nd decl. neuters
+      </label>
     </div>
   </div>
   <div id="case-filters" class="wrap filters hidden" style="padding-top:8px">
@@ -885,6 +888,7 @@
       mode: "sorter",
       levelFilter: "3",
       newOnly: false,
+      neuter2: true,
       selectedDecls: ["1", "2", "3", "5"],
       cases: [0, 1, 2, 3, 4, 5],
       number: "both",
@@ -894,9 +898,18 @@
       slots: { stem: null, ending: null }, solved: false, hintLevel: 0
     };
 
+    // Level filter, plus the switch that leaves out 2nd declension neuters (bellum)
+    // for classes that meet the masculine nouns first
     function levelMatches(n) {
+      if (!state.neuter2 && n.decl === 2 && n.gender === "n") return false;
       const lvl = Number(state.levelFilter);
       return state.newOnly ? n.level === lvl : n.level <= lvl;
+    }
+    function setNeuter2(on) {
+      state.neuter2 = on;
+      const changed = ensurePool();
+      refreshAll();
+      if (changed) showSorterFeedback("None of the selected declensions has nouns now, so all of them are selected.", "warn");
     }
     // Declensions with at least one noun at the current level setting
     function declsAtLevel() {
@@ -1964,7 +1977,7 @@
     function wsSummary() {
       const cases = state.cases.length === 6 ? "all cases" : state.cases.slice().sort().map(c => CASE_SHORT[c]).join(", ");
       const num = state.number === "both" ? "singular and plural" : state.number === "sg" ? "singular" : "plural";
-      return `CE Latin Level ${state.levelFilter}${state.newOnly ? " (new nouns only)" : ""} · ${activeDecls().map(k => DECL_META[k].short).join(", ")} declension · ${cases} · ${num}`;
+      return `CE Latin Level ${state.levelFilter}${state.newOnly ? " (new nouns only)" : ""} · ${activeDecls().map(k => DECL_META[k].short).join(", ")} declension${state.neuter2 ? "" : " (no 2nd decl. neuters)"} · ${cases} · ${num}`;
     }
     function wsInit() {
       const acts = GYM_ACTIVITIES.map(a => ({ ...a, ...(WS_PAPER[a.id] || {}) }));
